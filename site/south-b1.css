@@ -1,0 +1,50 @@
+#south-trial {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: #fff7e1;
+  font-size: 14px;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+.trial-status, .trial-actions, .trial-guide, .trial-touch { position: absolute; }
+.trial-status, .trial-guide {
+  background: #132a32eb;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0;
+}
+.trial-status { top: 16px; left: 16px; border-left: 4px solid #f6d271; }
+.trial-status h1 { font-size: 17px; margin: 0 0 8px; }
+.trial-status p { margin: 3px 0; }
+#trial-progress { color: #ffe097; }
+#trial-speed { display: block; margin-top: 7px; font-variant-numeric: tabular-nums; }
+#trial-results { margin: 7px 0 0; padding-left: 22px; font-variant-numeric: tabular-nums; }
+#trial-results[hidden] { display: none; }
+.trial-actions { top: 16px; right: 16px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#south-trial :is(button, a) {
+  pointer-events: auto;
+  touch-action: none;
+  padding: 9px 12px;
+  border: 1px solid #70848a;
+  border-radius: 9px;
+  color: #fff7e1;
+  background: #132a32eb;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 700;
+}
+#south-trial :is(button, a):focus-visible { outline: 3px solid #f6d271; }
+#south-trial button:active { background: #3a6069; }
+.trial-guide { bottom: 17px; left: 50%; transform: translateX(-50%); text-align: center; width: max-content; max-width: calc(100vw - 32px); }
+.trial-touch { display: none; bottom: 16px; left: 16px; right: 16px; justify-content: space-between; gap: 8px; }
+.trial-touch button { min-height: 52px; min-width: 48px; }
+@media (any-pointer: coarse) {
+  .trial-touch { display: flex; }
+  .trial-guide { display: none; }
+}
+@media (max-width: 620px) {
+  .trial-status { left: 8px; top: 8px; padding: 8px 10px; }
+  .trial-status h1 { font-size: 14px; }
+  .trial-actions { right: 8px; top: 8px; flex-direction: column; text-align: center; }
+  #south-trial .trial-actions :is(button, a) { padding: 5px 8px; font-size: 12px; }
+}

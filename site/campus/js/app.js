@@ -13,6 +13,10 @@ import { BLOCKY, STYLE, setStyle, mat, blockBox, Batch, mergeStatic, SPOTS, make
  * ========================================================= */
 
 const D = window.CAMPUS;
+const trialTrack = new URLSearchParams(location.search).get('track');
+const southTrial = window.KART_M1 && ['south-b1', 'campus-b1', 'campus-stage', 'campus-final'].includes(trialTrack)
+  ? await import('../../south-b1-route.js?build=20261117-full')
+  : null;
 
 /* ---------------- 中英文切換（雙語第一層：介面、地點名稱、導航、護照；老師對白和遊戲題目維持中文） ----------------
    T('中文', 'English') 依目前語言回傳；首頁 HTML 的固定文字寫在 data-en 屬性或 .zh-only／.en-only 區塊。
@@ -584,6 +588,7 @@ function buildPlinth() {
   for (const w of f.walk) {
     if (w.kind === 'outdoor' || w.room?.type === 'garden') continue;
     if (w.stair && w.stair.floors.includes('B1')) continue;     // 往地下室的樓梯：底下是空的
+    if (southTrial && w.stair?.id === '丁梯') continue;          // 試段的上坡從既有樓梯底下通過
     if (w.room?.ground) continue;                               // 警衛室在地面，沒有地基
     const { x1, z1, x2, z2 } = w.m;
     b.box(plinth, x2 - x1, BASE - 0.12, z2 - z1, (x1 + x2) / 2, (BASE - 0.12) / 2, (z1 + z2) / 2);
@@ -711,6 +716,7 @@ scene.add(sun);
 // 往地下室的樓梯那裡要挖洞，不然草地會蓋住樓梯（整個樓梯間都挖：B1 那段往下走時，上面那片草地會擋在眼前；
 //   1 樓那層本來就有入口平地、A 道底下的樓板，從上面看不會穿幫）
 const groundShape = new THREE.Shape([[-300, -300], [300, -300], [300, 300], [-300, 300]].map(([x, y]) => new THREE.Vector2(x, y)));
+if (southTrial) groundShape.holes.push(new THREE.Path(southTrial.groundCut().map(([x, z]) => new THREE.Vector2(x, -z))));
 for (const s of stairs) {
   if (!s.g || !s.floors.includes('1F') || !stairPrev(s, floorById['1F'])) continue;
   const g = s.g, poly = [[0, 0], [g.L, 0], [g.L, g.Wd], [0, g.Wd]];
@@ -8443,6 +8449,8 @@ if (window.KART_M0) {
   for (const f of floors) { f.labels.visible = false; if (f.stairSigns) f.stairSigns.visible = false; }
   for (const n of NPCS) n.g.visible = false;
   scene.fog = null;
-  const { initScene } = await import(window.KART_M1 ? '../../drive-scene.js?build=20261102-features1' : '../../m0-scene.js');
+  const { initScene } = southTrial
+    ? await import('../../south-b1-scene.js?build=20261117-full')
+    : await import(window.KART_M1 ? '../../drive-scene.js?build=20261102-features1' : '../../m0-scene.js');
   initScene({ THREE, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, groundAt, stepLighting:stepTime });
 }

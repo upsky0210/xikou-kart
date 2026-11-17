@@ -1785,7 +1785,7 @@ const stageBackMat = () => once('stageback', () => new THREE.MeshLambertMaterial
     c.lineTo(w * 0.8, h); c.closePath(); c.fill();
   }
 }) }));
-function gym(put, fr) {
+export function gym(put, fr) {
   const W = fr.W, L = fr.L;   // 活動中心門在東西，u 是南北向（0＝北牆）；這裡改用 v（東西向）擺球場，v 越大越東
   put(gymMapleMat(Math.round(W / 2), Math.round(L / 2)), L, W, 0.012, L / 2, 0, 0, true);   // 淺色楓木地板
   // 籃球場線（28 × 15 公尺）＋藍色小球場線
@@ -2548,7 +2548,7 @@ function bikeIconMat() {
     c.beginPath(); c.arc(130, 24, 16, 0, 7); c.fill(); c.fillRect(112, 40, 30, 30);
   }) }));
 }
-function tableTennisHall(put, fr) {
+export function tableTennisHall(put, fr) {
   const W = fr.W, L = fr.L;
   const white = M.white(), purple = mat('wool', '#8a2fa0'), blue = mat('wool', '#1d5fc4'), line = mat('wool', '#fbfbfb');
   put(mat('tile', '#d6d6d2'), L, W, 0.012, L / 2, 0, 0);                         // 灰白磨石子地
