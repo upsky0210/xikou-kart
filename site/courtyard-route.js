@@ -14,7 +14,37 @@ for(let i=0;i<controls.length;i++){
 const segments=[];let length=0;
 for(let i=0;i<dense.length;i++){const a=dense[i],b=dense[(i+1)%dense.length],n=Math.hypot(b[0]-a[0],b[1]-a[1])/18;if(n>1e-7){segments.push({ax:(a[0]-1100)/18,az:(a[1]-700)/18,dx:(b[0]-a[0])/18,dz:(b[1]-a[1])/18,length:n,start:length});length+=n;}}
 export const COURTYARD_LENGTH=length;
-export function nearestOnCourtyard(x,z){let best={error:Infinity};for(const s of segments){const t=Math.max(0,Math.min(1,((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.length**2)),px=s.ax+t*s.dx,pz=s.az+t*s.dz,error=Math.hypot(x-px,z-pz);if(error<best.error)best={x:px,z:pz,distance:s.start+t*s.length,yaw:Math.atan2(s.dx,s.dz),error};}return best;}
+// Bound consecutive segments once. Keep their original order for ties at joins.
+const sections = [];
+for (let start = 0; start < segments.length; start += 24) {
+  const group = segments.slice(start, start + 24);
+  const xs = group.flatMap(s => [s.ax, s.ax + s.dx]);
+  const zs = group.flatMap(s => [s.az, s.az + s.dz]);
+  sections.push({ group, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+}
+
+export function nearestOnCourtyard(x, z) {
+  let best, squared = Infinity, fraction = 0;
+  for (const section of sections) {
+    const dx = Math.max(section.x0 - x, x - section.x1, 0);
+    const dz = Math.max(section.z0 - z, z - section.z1, 0);
+    if (dx * dx + dz * dz > squared) continue;
+    for (const s of section.group) {
+      const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.length ** 2));
+      const ex = x - (s.ax + t * s.dx), ez = z - (s.az + t * s.dz);
+      const d = ex * ex + ez * ez;
+      if (d < squared) {
+        squared = d;
+        best = s;
+        fraction = t;
+      }
+    }
+  }
+  if (!best) return { error: Infinity };
+  const px = best.ax + fraction * best.dx, pz = best.az + fraction * best.dz;
+  return { x: px, z: pz, distance: best.start + fraction * best.length,
+    yaw: Math.atan2(best.dx, best.dz), error: Math.hypot(x - px, z - pz) };
+}
 const atPixel=p=>nearestOnCourtyard((p[0]-1100)/18,(p[1]-700)/18).distance;
 const slowFrom=atPixel([490,1700]),slowTo=atPixel([1010,1335]);
 export function courtyardSlowAt(x,z){const s=nearestOnCourtyard(x,z).distance;return s>=slowFrom&&s<=slowTo;}

@@ -1,7 +1,7 @@
 import { buildRibbonCourse } from './ribbon-course.js?build=20261117-full';
 import { ROUTES, world } from './track-config.js?build=20261101-items1';
 import { courtyardHeightAt, courtyardWidthAt } from './courtyard-route.js?build=20261101-items1';
-import { DOOR, SURFACES, UPPER_Y } from './south-b1-route.js?build=20261117-full';
+import { DOOR, SURFACES, UPPER_Y } from './south-b1-route.js?build=20261219-manual10';
 
 const grand = ROUTES.grand.points;
 function nearest(points, target) {

@@ -99,7 +99,7 @@ export function crossedTrialGate(from, to, target) {
 }
 
 export function createTrial(boxes, continuation = null, walls = [], {
-  initialPassed = 0, stopAtFinish = false, outdoor = null, spawn = 0, spatial = new SpatialGrid(boxes, walls),
+  initialPassed = 0, manual = false, stopAtFinish = false, outdoor = null, spawn = 0, spatial = new SpatialGrid(boxes, walls),
 } = {}) {
   const gates = [...outdoor?.OUTDOOR_GATES ?? [], ...GATES, ...continuation?.NORTH_GATES ?? []];
   function onOutdoor(id) { return id.startsWith('outdoor-'); }
@@ -166,9 +166,34 @@ export function createTrial(boxes, continuation = null, walls = [], {
     ? (s.surface === 'outdoor-campus' ? exteriorConfig : connectorConfig)
     : s.s === undefined ? KART_CONFIG : connectorConfig } : KART_CONFIG;
   const simulation = new FixedSimulation(state, grid, null, cfg);
+  let previousPose = null;
+  let blockedTime = 0, recoveries = 0;
+  // The outdoor base also contains raised paths from later in the lap.
+  // Guide a departing kart along its current ribbon before it reaches those paths.
+  function guideEdge(next, projection, previous) {
+    const margin = projection.half - projection.error;
+    if (margin > .8) return;
+    const center = outdoor.outdoorPose(projection.s);
+    const side = (next.x - center.x) * Math.cos(center.yaw) - (next.z - center.z) * Math.sin(center.yaw);
+    const heading = next.yaw - center.yaw;
+    if (side * Math.sin(heading) <= 0) return;
+    const target = center.yaw - Math.sign(side) * .16;
+    const delta = Math.atan2(Math.sin(target - next.yaw), Math.cos(target - next.yaw));
+    const turn = cfg.fixedStep * 3.2;
+    next.yaw += Math.max(-turn, Math.min(turn, delta));
+    if (margin < .25) {
+      // Cancel outward motion without pushing the kart through a solid wall.
+      next.x = previous.x;
+      next.z = previous.z;
+      next.speed = Math.min(next.speed, 5);
+      next.steering = 0;
+    }
+  }
   let passed = initialPassed;
   let gateDistance = 0;
   function place(pose) {
+    previousPose = null;
+    blockedTime = 0;
     simulation.clear();
     resetState(state, pose);
     Object.assign(state, { s: undefined, room: undefined }, pose);
@@ -176,18 +201,66 @@ export function createTrial(boxes, continuation = null, walls = [], {
   }
   return {
     state, grid, gates, spatial,
+    // Interpolate between physics ticks on high-refresh displays. The chase
+    // camera and kart must use exactly the same position.
+    renderPose() {
+      if (!previousPose || previousPose.surface !== state.surface) return state;
+      const t = Math.min(1, simulation.accumulator / cfg.fixedStep);
+      const mix = key => previousPose[key] + (state[key] - previousPose[key]) * t;
+      return { ...state, x: mix('x'), z: mix('z'), yaw: mix('yaw'), groundHeight: mix('groundHeight'),
+        s: state.s === undefined ? undefined : mix('s') };
+    },
     get passed() { return passed; },
+    get recoveries() { return recoveries; },
     get complete() { return passed === gates.length; },
     get distanceSinceGate() { return state.distance - gateDistance; },
     reset() { place(passed ? gates[passed - 1].reset : initialPose); },
-    restart() { passed = initialPassed; place(initialPose); },
+    restart() { passed = initialPassed; recoveries = 0; place(initialPose); },
     advance(seconds, input) {
       const braking = { handbrake: true };
       const resolveInput = stopAtFinish
         ? current => passed === gates.length ? braking : typeof input === 'function' ? input(current) : input
         : input;
-      simulation.advance(seconds, resolveInput, (previous, next) => {
-        const result = road(next);
+      let controls;
+      simulation.advance(seconds, current => {
+        const { x, z, yaw, groundHeight, surface, s } = current;
+        previousPose = { x, z, yaw, groundHeight, surface, s };
+        controls = typeof resolveInput === 'function' ? resolveInput(current) : resolveInput;
+        return controls;
+      }, (previous, next) => {
+        // Slide along narrow outdoor edges instead of rejecting all motion.
+        if (outdoor && (next.surface === 'outdoor-courtyard' || next.surface === 'outdoor-entry')) {
+          const p = outdoor.projectOutdoor(next.x, next.z, next.s);
+          if (p && p.error > p.half - .32 && next.speed > 0) {
+            const center = outdoor.outdoorPose(p.s);
+            const nx = Math.cos(center.yaw), nz = -Math.sin(center.yaw);
+            const side = Math.sign((next.x - center.x) * nx + (next.z - center.z) * nz);
+            const outward = side * ((next.x - previous.x) * nx + (next.z - previous.z) * nz);
+            if (outward > 0 && !manual) {
+              const correction = Math.min(outward, p.error - p.half + .32);
+              next.x -= side * nx * correction;
+              next.z -= side * nz * correction;
+              const delta = center.yaw - side * .12 - next.yaw;
+              const turn = cfg.fixedStep * 3.2;
+              next.yaw += Math.max(-turn, Math.min(turn, Math.atan2(Math.sin(delta), Math.cos(delta))));
+              if (side * next.steering > 0) next.steering = 0;
+            }
+          }
+        }
+        let result = road(next);
+        if (outdoor && controls.throttle && !controls.brake && !controls.handbrake) {
+          if (!manual && next.surface === 'outdoor-campus' && result?.surface === 'outdoor-campus' && next.speed > 0 && result.error > result.half - .8) {
+            guideEdge(next, result, previous);
+            result = road(next);
+          }
+          const stuck = next.collisionPulse > 0 && Math.hypot(next.x - previous.x, next.z - previous.z) < .15 * cfg.fixedStep;
+          blockedTime = stuck ? blockedTime + cfg.fixedStep : 0;
+          if (blockedTime >= 1.2) {
+            recoveries++;
+            place(passed ? gates[passed - 1].reset : initialPose);
+            return false;
+          }
+        } else blockedTime = 0;
         if (!result) {
           Object.assign(next, previous, { speed: 0 });
           next.collisionPulse = .22;

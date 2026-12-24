@@ -608,11 +608,13 @@
 </style>
 <script type="importmap">
 { "imports": {
+  "../courtyard-route.js?build=20261101-items1": "../courtyard-route.js?build=20261219-manual10",
+  "../courtyard-route.js?build=20261102-features1": "../courtyard-route.js?build=20261219-manual10",
   "three": "./vendor/three/build/three.module.js",
   "three/addons/": "./vendor/three/examples/jsm/"
 } }
 </script>
-<style>body > :not(#scene, #south-trial) { display: none !important; } #scene { inset: 0; }</style>
+<style>body > :not(#scene, #south-trial, #loading) { display: none !important; } #scene { inset: 0; }</style>
 </head>
 <body>
 <div id="scene"></div>
@@ -920,9 +922,46 @@
     if (s !== 'classic') document.body.classList.add('mc');
   })();
 </script>
+<script>
+  if (new URLSearchParams(location.search).get('track') === 'campus-final') {
+    for (const name of ['south-b1-scene', 'upper-route', 'upper-world', 'outdoor-route', 'outdoor-world', 'campus-fleet']) {
+      const link = document.createElement('link');
+      link.rel = 'modulepreload';
+      link.href = '../' + name + '.js?build=20261219-manual10';
+      document.head.append(link);
+    }
+  }
+</script>
 <script src="js/campus-data.js?build=20261102-features1"></script>
 <script src="../campus-layout.js?build=20261117-full"></script>
 <script src="js/pano-data.js?build=20261102-features1"></script>
-<script type="module" src="js/app.js?build=20261117-full"></script>
+<script type="module">
+  const loadingPanel = document.getElementById('loading');
+  const slowLoad = setTimeout(() => {
+    if (!loadingPanel.isConnected) return;
+    const button = document.createElement('button');
+    button.textContent = '載入時間較長，點此重新載入';
+    button.onclick = () => location.reload();
+    loadingPanel.append(button);
+  }, 15000);
+  try {
+    await import('./js/app.js?build=20261219-manual10');
+  } catch (error) {
+    console.error(error);
+    const panel = document.getElementById('loading') || document.createElement('div');
+    panel.id = 'loading';
+    const message = document.createElement('div');
+    message.textContent = '校園啟動失敗。' + (/WebGL/i.test(error.message)
+      ? '無法啟動 WebGL，請用 Chrome 或 Edge 開啟。' : error.message);
+    const retry = document.createElement('button');
+    retry.textContent = '重新載入';
+    retry.onclick = () => location.reload();
+    message.append(' ', retry);
+    panel.replaceChildren(message);
+    document.body.append(panel);
+  } finally {
+    clearTimeout(slowLoad);
+  }
+</script>
 </body>
 </html>

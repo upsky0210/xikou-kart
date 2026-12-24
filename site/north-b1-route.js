@@ -1,5 +1,5 @@
 import { buildRibbonCourse } from './ribbon-course.js?build=20261117-open-rooms';
-import { GRADE, BLEND, RAMP_RUN, UPPER_Y, HALL, DOOR } from './south-b1-route.js?build=20261116-south-b1';
+import { GRADE, BLEND, RAMP_RUN, UPPER_Y, HALL, DOOR } from './south-b1-route.js?build=20261219-manual10';
 
 export const JOIN_X = HALL.east + 3 + RAMP_RUN + 3.5;
 const wx = px => (px - 1100) / 18;

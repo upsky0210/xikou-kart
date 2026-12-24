@@ -1,4 +1,4 @@
-import { DOOR, KART_CONFIG } from './south-b1-route.js?build=20261117-full';
+import { DOOR, KART_CONFIG } from './south-b1-route.js?build=20261219-manual10';
 
 const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
 export function campusDriver(outdoor, upper, index = 0) {
@@ -13,6 +13,12 @@ export function campusDriver(outdoor, upper, index = 0) {
       target = path(state.s + look);
       const here = path(state.s), future = path(state.s + (fast ? 5.8 : 2.2));
       pace = fast ? [8.7, 8.5, 8.9, 8.25][index] : [3.6, 3.55, 3.69, 3.5][index];
+      if (!fast && index === 0) {
+        // Carry speed up straight ramps and ease off ahead of real bends.
+        const bend = Math.max(Math.abs(angle(future.yaw - here.yaw)),
+          Math.abs(angle(path(state.s + 3.6).yaw - here.yaw)));
+        pace = 5.55 - 2.45 * Math.min(1, bend / .68);
+      }
       if (fast) {
         const turning = Math.abs(angle(future.yaw - here.yaw));
         pace = Math.min(pace, 4.6 / (.51 + turning));

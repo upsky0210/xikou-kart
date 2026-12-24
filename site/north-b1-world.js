@@ -1,8 +1,8 @@
 import { tableTennisHall } from './campus/js/furniture.js?build=20261117-north-b1';
-import { addTrialMarkers } from './south-b1-world.js?build=20261117-north-b1';
+import { addTrialMarkers } from './south-b1-world.js?build=20261219-manual10';
 import { prepareStaticScene } from './scene-utils.js?build=20261101-items1';
-import { HALL, UPPER_Y } from './south-b1-route.js?build=20261116-south-b1';
-import { JOIN_X, NORTH_GATES, NORTH_HALL, NORTH_RAMPS, NORTH_SAMPLES, rampHeight } from './north-b1-route.js?build=20261117-north-b1';
+import { HALL, UPPER_Y } from './south-b1-route.js?build=20261219-manual10';
+import { JOIN_X, NORTH_GATES, NORTH_HALL, NORTH_RAMPS, NORTH_SAMPLES, rampHeight } from './north-b1-route.js?build=20261219-manual10';
 
 const { west, east, north, south, eastDoor, westDoor, doorWidth } = NORTH_HALL;
 const [jia, yi] = NORTH_RAMPS;

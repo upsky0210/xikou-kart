@@ -1,6 +1,6 @@
 import { buildRibbonCourse } from './ribbon-course.js?build=20261117-open-rooms';
-import { JOIN_X, NORTH_GATES as BASE_GATES, NORTH_HALL, NORTH_LENGTH, NORTH_POINTS, northSections, northCheckpoints, northRooms } from './north-b1-route.js?build=20261117-open-rooms';
-import { GRADE, BLEND, RAMP_RUN } from './south-b1-route.js?build=20261117-stage';
+import { JOIN_X, NORTH_GATES as BASE_GATES, NORTH_HALL, NORTH_LENGTH, NORTH_POINTS, northSections, northCheckpoints, northRooms } from './north-b1-route.js?build=20261219-manual10';
+import { GRADE, BLEND, RAMP_RUN } from './south-b1-route.js?build=20261219-manual10';
 
 export { JOIN_X, NORTH_HALL };
 export const UPPER_START = NORTH_LENGTH;

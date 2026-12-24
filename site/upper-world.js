@@ -1,8 +1,8 @@
 import { gym } from './campus/js/furniture.js?build=20261117-stage';
-import { addRibbonGeometry } from './north-b1-world.js?build=20261117-stage';
-import { addTrialMarkers } from './south-b1-world.js?build=20261117-stage';
+import { addRibbonGeometry } from './north-b1-world.js?build=20261219-manual10';
+import { addTrialMarkers } from './south-b1-world.js?build=20261219-manual10';
 import { prepareStaticScene } from './scene-utils.js?build=20261101-items1';
-import { GYM, NORTH_SAMPLES, STAGE_GATES, THIRD_COURTYARD, UPPER_RAMPS, UPPER_START, slopeHeight } from './upper-route.js?build=20261117-3f-loop';
+import { GYM, NORTH_SAMPLES, STAGE_GATES, THIRD_COURTYARD, UPPER_RAMPS, UPPER_START, slopeHeight } from './upper-route.js?build=20261219-manual10';
 
 function cut(x0, x1, z0, z1, y, height = 2.21) {
   return { x0, x1, z0, z1, y0: y + .03, y1: y + height };

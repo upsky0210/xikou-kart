@@ -1,7 +1,7 @@
-import { addRibbonGeometry } from './north-b1-world.js?build=20261117-full';
-import { addTrialMarkers } from './south-b1-world.js?build=20261117-full';
-import { OUTDOOR_GATES, OUTDOOR_SAMPLES } from './outdoor-route.js?build=20261117-full';
-import { DOOR } from './south-b1-route.js?build=20261117-full';
+import { addRibbonGeometry } from './north-b1-world.js?build=20261219-manual10';
+import { addTrialMarkers } from './south-b1-world.js?build=20261219-manual10';
+import { OUTDOOR_GATES, OUTDOOR_SAMPLES } from './outdoor-route.js?build=20261219-manual10';
+import { DOOR } from './south-b1-route.js?build=20261219-manual10';
 import { prepareStaticScene } from './scene-utils.js?build=20261101-items1';
 import { wallHeight } from './courtyard-world.js?build=20261101-items1';
 

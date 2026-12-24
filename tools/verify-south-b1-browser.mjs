@@ -22,6 +22,10 @@ const errors = [];
 socket.addEventListener('message', ({ data }) => {
   const packet = JSON.parse(data);
   if (packet.method === 'Runtime.exceptionThrown') errors.push(packet.params.exceptionDetails.exception?.description ?? packet.params.exceptionDetails.text);
+  if (packet.method === 'Network.loadingFailed') console.warn(packet.params.errorText, packet.params.type);
+  if (packet.method === 'Runtime.consoleAPICalled' && packet.params.type === 'error') {
+    errors.push(packet.params.args.map(arg => arg.description ?? arg.value).join(' '));
+  }
   const callbacks = requests.get(packet.id);
   if (!callbacks) return;
   requests.delete(packet.id);
@@ -66,9 +70,109 @@ try {
   await call('Runtime.enable');
   await call('Page.enable');
   await call('Network.enable');
-  await call('Network.setCacheDisabled', { cacheDisabled: true });
+  await call('Network.setCacheDisabled', { cacheDisabled: mode !== 'final-entry' });
   await call('Emulation.setDeviceMetricsOverride', { width: 1152, height: 720, deviceScaleFactor: 1, mobile: false });
-  if (mode === 'fixtures') {
+  if (mode === 'manual-live') {
+    await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final&assist=0&qa=1' });
+    const loadMs = await until('window.__southTrial?.manual && !document.getElementById("loading") && performance.now()');
+    console.log({loadMs});
+    function drive() {
+      // Sample the path to choose key transitions, without driving the simulation
+      // clock or modifying the player's position, steering or velocity.
+      function keysFor(state, outdoor, north) {
+        const road = outdoor.outdoorSurface(state.surface) ? outdoor.outdoorPose : north.northPose;
+        const fast = state.surface === 'outdoor-campus';
+        const lookAhead = fast ? 2.4 : 1.32;
+        const aim = state.s === undefined
+          ? { x: state.x + 2, z: h.doorZ } : road(state.s + lookAhead);
+        const dx = aim.x - state.x, dz = aim.z - state.z;
+        const turn = Math.atan2(dx, dz) - state.yaw;
+        const wheel = Math.atan2(2 * h.wheelbase * Math.sin(turn), Math.hypot(dx, dz));
+        let speed = fast ? 8.6 : 5.25;
+        if (state.s !== undefined) {
+          const heading = road(state.s).yaw;
+          const distances = fast ? [2, 4, 6] : [1, 2, 3];
+          const bend = Math.max(...distances.map(d => 1 - Math.cos(road(state.s + d).yaw - heading)));
+          speed = Math.min(speed, (fast ? 4.2 : 2.85) + .12 / (bend + .02));
+        }
+        if (Math.abs(wheel) > .17) speed = Math.min(speed, fast ? 4 : 2.65);
+        return {
+          throttle: state.speed < speed, brake: state.speed > speed + .3,
+          left: wheel > .012 && wheel > state.steering + .005,
+          right: wheel < -.012 && wheel < state.steering - .005,
+        };
+      }
+      const h = window.__southTrial;
+      if (h.externalStep || h.pilot || !h.manual) throw Error('Manual input required');
+      const {trial, fleet, car, camera, outdoor, north} = h;
+      const codes = { throttle: 'KeyW', brake: 'KeyS', left: 'KeyA', right: 'KeyD' };
+      const held = {};
+      const stats = window.lapStats = { gates: [], keys: {KeyA:0,KeyD:0,KeyW:0,KeyS:0},
+        frames: 0, stops: 0, maxFrame: 0, maxVerticalStep: 0, maxViewStep: 0, ramps: {} };
+      const start = performance.now();
+      let last, lastY, stopped = 0;
+      const view = camera.quaternion.clone();
+      function read(now) {
+        const s = trial.state;
+        const dt = last ? (now - last) / 1000 : 0;
+        stats.frames++;
+        stats.maxFrame = Math.max(stats.maxFrame, dt);
+        stats.seconds = (now - start) / 1000;
+        stats.hits = s.collisions;
+        stats.resets = trial.recoveries;
+        if (last && fleet.time > 0) {
+          const dy = car.position.y - lastY;
+          const angle = view.angleTo(camera.quaternion);
+          stats.maxVerticalStep = Math.max(stats.maxVerticalStep, Math.abs(dy));
+          stats.maxViewStep = Math.max(stats.maxViewStep, angle);
+          if (Math.abs(dy) > .0001 || s.surface.includes('ramp')) {
+            const ramp = stats.ramps[s.surface] ??= { up: 0, down: 0, maxAngle: 0, minSpeed: 100 };
+            if (dy > 0) ramp.up += dy;
+            else ramp.down -= dy;
+            ramp.maxAngle = Math.max(ramp.maxAngle, angle);
+            ramp.minSpeed = Math.min(ramp.minSpeed, s.speed);
+          }
+          stopped = fleet.time > 2 && s.speed < .15 ? stopped + dt : 0;
+          if (stopped > .5) stats.stops++;
+        }
+        last = now;
+        lastY = car.position.y;
+        view.copy(camera.quaternion);
+        if (trial.passed > stats.gates.length) stats.gates.push({ gate:trial.passed, time:fleet.time, surface:s.surface, speed:s.speed });
+        const done = trial.complete || stopped > 4 || stats.seconds > 480;
+        const buttons = done ? {} : keysFor(s, outdoor, north);
+        for (const [name,code] of Object.entries(codes)) {
+          const down = !!buttons[name];
+          if (down === !!held[code]) continue;
+          held[code] = down;
+          if (down) stats.keys[code]++;
+          window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {code, key:code.at(-1).toLowerCase(), bubbles:true, cancelable:true}));
+        }
+        if (done) stats.done = true;
+        else requestAnimationFrame(read);
+      }
+      requestAnimationFrame(read);
+    }
+    await evaluate('(' + drive.toString() + ')()');
+    const started = Date.now();
+    let report, seen = 0;
+    do {
+      await delay(1000);
+      if (errors.length) throw Error(errors.join('\n'));
+      report = await evaluate('window.lapStats');
+      if (report.gates.length > seen) {
+        seen = report.gates.length;
+        console.log(seen, Math.round(report.seconds), report.hits, report.resets);
+      }
+    } while (!report.done && Date.now() - started < 490000);
+    await writeFile(resolve(output,'manual-live.json'), JSON.stringify({loadMs,...report},null,2));
+    await screenshot('manual-live');
+    console.log({...report,gates:report.gates.at(-1)});
+    assert.deepEqual(report.gates.map(g=>g.gate),Array.from({length:50},(_,i)=>i+1));
+    assert.ok(report.keys.KeyA && report.keys.KeyD);
+    assert.equal(report.resets + report.stops, 0);
+    assert.ok(report.maxVerticalStep < .25 && report.maxViewStep < .2);
+  } else if (mode === 'fixtures') {
     for (const route of ['courtyard', 'grand']) {
       await call('Page.navigate', { url: `${preview}/campus/index.html?style=block&drive=1&track=${route}` });
       const report = await until(`location.search.includes('track=${route}') && document.getElementById('drive-world')?.textContent`);
@@ -96,13 +200,53 @@ try {
     await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final' });
     await until('document.getElementById("trial-progress")?.textContent.startsWith("0／50")');
     assert.match(await evaluate('document.getElementById("trial-rank").textContent'), /準備起跑/);
+    await until('!document.getElementById("loading") && window.__campus.renderer.info.render.calls > 0');
+    await screenshot('public-start');
     await key('KeyW', true);
     await until('parseInt(document.getElementById("trial-speed").textContent) >= 4');
+    await until('parseInt(document.getElementById("trial-progress").textContent) >= 3');
+    await screenshot('public-throttle-turn');
     await key('KeyW', false);
     await key('KeyR', true);
     await key('KeyR', false);
     await until('document.getElementById("trial-speed").textContent === "0 km/h"');
     console.log('PASS: public four-car entry, countdown, keyboard throttle, checkpoint reset');
+  } else if (mode === 'first-turn') {
+    await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final&qa=1' });
+    await until('window.__southTrial?.fleet && document.getElementById("trial-speed")?.textContent');
+    const report = await evaluate(`(async () => {
+      const h = window.__southTrial;
+      const { THREE: T } = window.__campus;
+      h.externalStep = true;
+      h.fleet.restart();
+      const ray = new T.Raycaster();
+      const driver = new T.Vector3();
+      const blockers = [], hits = [];
+      let frames = 0, drift = 0;
+      while (h.trial.state.s < 65 && frames < 360) {
+        h.fleet.advance(.05, h.pilot);
+        await new Promise(requestAnimationFrame);
+        frames++;
+        if (h.trial.state.s < 28) continue;
+        driver.copy(h.car.position).y += 1;
+        const { position } = h.camera;
+        drift = Math.max(drift, Math.abs(Math.hypot(position.x-driver.x, position.z-driver.z)-3.65));
+        blockers.length = 0;
+        h.scene.traverseVisible(o => {
+          if (o.isMesh && o.material.color?.getHexString() === '97a3a3') blockers.push(o);
+        });
+        ray.far = position.distanceTo(driver);
+        ray.set(position, driver.sub(position).normalize());
+        if (ray.intersectObjects(blockers, false).length) hits.push(h.trial.state.s);
+      }
+      return { frames, drift, hits, passed: h.trial.passed, s: h.trial.state.s };
+    })()`);
+    await screenshot('after-first-turn');
+    console.log(report);
+    assert.ok(report.s >= 65 && report.passed >= 2);
+    assert.ok(report.drift < .001);
+    assert.deepEqual(report.hits, []);
+    assert.deepEqual(errors, []);
   } else if (mode === 'final-layout') {
     await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final&qa=1' });
     await until('window.__southTrial?.fleet && document.getElementById("trial-speed")?.textContent');
@@ -112,8 +256,8 @@ try {
     const clearance = await evaluate(`(async () => {
       const {scene, outdoor, car, rivals} = window.__southTrial;
       const {THREE} = window.__campus;
-      const {inOutdoorOpening} = await import('../outdoor-world.js?build=20261117-full');
-      const {inRampOpening} = await import('../south-b1-world.js?build=20261117-full');
+      const {inOutdoorOpening} = await import('../outdoor-world.js?build=20261219-manual10');
+      const {inRampOpening} = await import('../south-b1-world.js?build=20261219-manual10');
       const racers = new Set([car, ...rivals.map(r => r.model.car)]);
       const meshes = [], hits = [];
       function visit(o) {
@@ -140,6 +284,81 @@ try {
     await writeFile(resolve(output, 'outdoor-clearance.json'), JSON.stringify(clearance, null, 2));
     console.log(JSON.stringify({ ...clearance, hits: clearance.hits.slice(0, 12) }, null, 2));
     assert.equal(clearance.hits.length, 0);
+  } else if (mode === 'courtyard-edge') {
+    await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final&qa=1' });
+    await until('!document.getElementById("loading") && !!window.__southTrial?.fleet');
+    await evaluate('__southTrial.externalStep = true; __southTrial.fleet.restart()');
+    await key('KeyW', true);
+    const results = await evaluate(`(() => {
+      const { advanceRace, trial, outdoor } = __southTrial;
+      const state = trial.state;
+      const results = [];
+      for (const side of [-1, 1]) {
+        trial.restart();
+        for (let i = 0; i < 8000 && trial.passed < 26; i++) advanceRace(.025);
+        const p = outdoor.outdoorPose(trial.gates[26].s - 2);
+        Object.assign(state, p, { speed: 0, steering: 0, yaw: p.yaw + side * .52,
+          x: p.x + side * 1.15 * Math.cos(p.yaw), z: p.z - side * 1.15 * Math.sin(p.yaw) });
+        for (let i = 0; i < 400 && trial.passed < 28; i++) advanceRace(.025);
+        results.push({ side, passed: trial.passed, hits: state.collisions, resets: trial.recoveries });
+      }
+      return results;
+    })()`);
+    await key('KeyW', false);
+    console.log(results);
+    assert.ok(results.every(r => r.passed === 28 && !r.hits && !r.resets));
+  } else if (mode === 'keyboard-lap') {
+    await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final&qa=1' });
+    await until('!document.getElementById("loading") && !!window.__southTrial?.fleet');
+    await evaluate('__southTrial.externalStep = true; __southTrial.fleet.restart()');
+    await key('KeyW', true);
+    const checkpoints = [];
+    for (let gate = 1; gate <= 50; gate++) {
+      const report = await evaluate(`(async () => {
+        const {advanceRace, fleet, trial} = __southTrial;
+        const {THREE} = __campus;
+        const ribbon = [];
+        __southTrial.scene.traverse(object => {
+          if (object.isMesh && object.material.color?.getHexString() === '3d4c58') ribbon.push(object);
+        });
+        const down = new THREE.Vector3(0, -1, 0), origin = new THREE.Vector3(), ray = new THREE.Raycaster();
+        ray.far = .32;
+        let maxHeightJump = 0, courtyardSamples = 0, missingRoad = 0;
+        for (let tick = 0; trial.passed < ${gate} && tick < 2800; tick++) {
+          const y = trial.state.groundHeight;
+          advanceRace(1 / 40);
+          if (tick % 16 === 0) {
+            await new Promise(requestAnimationFrame);
+            const state = trial.state;
+            if (state.surface === 'outdoor-courtyard') {
+              courtyardSamples++;
+              origin.set(state.x, state.groundHeight + .22, state.z);
+              ray.set(origin, down);
+              if (!ray.intersectObjects(ribbon, false).length) missingRoad++;
+            }
+          }
+          maxHeightJump = Math.max(maxHeightJump, Math.abs(trial.state.groundHeight - y));
+        }
+        const {surface, speed, collisions, groundHeight} = trial.state;
+        return { gate: trial.passed, surface, speed, collisions, groundHeight,
+          recoveries: trial.recoveries, time: fleet.time, maxHeightJump, courtyardSamples, missingRoad };
+      })()`);
+      checkpoints.push(report);
+      assert.equal(report.gate, gate, JSON.stringify(report));
+      assert.equal(report.recoveries, 0, JSON.stringify(report));
+      assert.equal(report.collisions, 0, JSON.stringify(report));
+      assert.ok(report.maxHeightJump < .25, JSON.stringify(report));
+      assert.equal(report.missingRoad, 0, JSON.stringify(report));
+      await until(`document.getElementById("trial-progress")?.textContent.includes("${gate}／50")`);
+      if ([21, 22, 27, 50].includes(gate)) {
+        await screenshot('keyboard-gate-' + gate);
+        console.log(report);
+      }
+    }
+    await key('KeyW', false);
+    assert.equal(checkpoints.at(-1).surface, 'stage-4f');
+    await writeFile(resolve(output, 'keyboard-lap.json'), JSON.stringify(checkpoints, null, 2));
+    console.log('PASS: keyboard lap, 50 ordered checkpoints, zero collisions and recoveries');
   } else if (mode === 'final') {
     await call('Page.navigate', { url: preview + '/campus/index.html?style=block&drive=1&track=campus-final&qa=1' });
     await until('window.__southTrial?.fleet && document.getElementById("trial-speed")?.textContent');

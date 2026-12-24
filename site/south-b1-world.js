@@ -1,5 +1,5 @@
 import { trafficBasement } from './campus/js/basement.js?build=20261116-south-b1';
-import { BLEND, DOOR, GATES, GRADE, HALF_LANE, HALL, RAMP_RUN, SURFACES, UPPER_Y, surfaceHeight } from './south-b1-route.js?build=20261116-south-b1';
+import { BLEND, DOOR, GATES, GRADE, HALF_LANE, HALL, RAMP_RUN, SURFACES, UPPER_Y, surfaceHeight } from './south-b1-route.js?build=20261219-manual10';
 
 const [westLanding, westRamp, westFoot, , eastFoot, eastRamp, eastLanding] = SURFACES;
 const cutHalfWidth = HALF_LANE + .06;
@@ -19,7 +19,9 @@ export function inRampOpening({ x, y, z }) {
 
 // Remove the parts of the inherited stairs, foundations and outdoor fixtures
 // that enter the kart opening. The remaining campus and stair flights stay visible.
-export function openSouthApproaches(T, scene, cuts = []) {
+export function openSouthApproaches(T, scene, cuts = [], indoorCuts = []) {
+  const indoor = { value: true };
+  const openings = [...cuts, ...indoorCuts];
   const materials = new Set();
   const bounds = new T.Box3();
   scene.updateMatrixWorld(true);
@@ -37,7 +39,7 @@ export function openSouthApproaches(T, scene, cuts = []) {
       && bounds.min.y <= UPPER_Y + openingHeight
       && (bounds.min.x < HALL.west + seam && bounds.max.x > westLanding.x0 - seam
         || bounds.min.x < eastLanding.x1 + seam && bounds.max.x > HALL.east - seam);
-    const north = cuts.some(c => bounds.min.x < c.x1 && bounds.max.x > c.x0 && bounds.min.z < c.z1
+    const north = openings.some(c => bounds.min.x < c.x1 && bounds.max.x > c.x0 && bounds.min.z < c.z1
       && bounds.max.z > c.z0 && bounds.min.y < c.y1 && bounds.max.y > c.y0);
     if (south || north) for (const material of [o.material].flat()) materials.add(material);
   });
@@ -63,7 +65,7 @@ export function openSouthApproaches(T, scene, cuts = []) {
   for (const material of materials) {
     const compile = material.onBeforeCompile.bind(material);
     const cacheKey = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => cacheKey + (cuts.length ? '|campus-b1-approaches' : '|south-approaches');
+    material.customProgramCacheKey = () => cacheKey + (openings.length ? '|campus-b1-approaches' : '|south-approaches');
     material.onBeforeCompile = (shader, renderer) => {
       compile(shader, renderer);
       shader.vertexShader = 'varying vec3 vKartCutWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', `
@@ -77,12 +79,13 @@ export function openSouthApproaches(T, scene, cuts = []) {
         #endif
         vKartCutWorld = (modelMatrix * kartPoint).xyz;
       `);
-      shader.fragmentShader = 'varying vec3 vKartCutWorld;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+      shader.uniforms.kartIndoor = indoor;
+      shader.fragmentShader = 'uniform bool kartIndoor;\nvarying vec3 vKartCutWorld;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
         #include <clipping_planes_fragment>
         float kartX = vKartCutWorld.x;
         bool westCut = kartX > ${n(westLanding.x0 - seam)} && kartX < ${n(HALL.west + seam)};
         bool eastCut = kartX > ${n(HALL.east - seam)} && kartX < ${n(eastLanding.x1 + seam)};
-        if ((westCut || eastCut) && abs(vKartCutWorld.z - ${n(DOOR.z)}) < ${n(cutHalfWidth)}) {
+        if (kartIndoor && (westCut || eastCut) && abs(vKartCutWorld.z - ${n(DOOR.z)}) < ${n(cutHalfWidth)}) {
           float d = clamp(westCut ? ${n(westFoot.x0)} - kartX : kartX - ${n(eastFoot.x1)}, 0.0, ${n(RAMP_RUN)});
           float tail = ${n(RAMP_RUN)} - d;
           float ceiling = ${n(HALL.y + openingHeight)} + ${n(GRADE)} * (d - ${n(BLEND / 2)});
@@ -90,16 +93,19 @@ export function openSouthApproaches(T, scene, cuts = []) {
           if (tail <= ${n(BLEND)}) ceiling = ${n(UPPER_Y + openingHeight)} - ${n(GRADE / (2 * BLEND))} * tail * tail;
           if (vKartCutWorld.y < ceiling) discard;
         }
-        ${cuts.map(c => `
+        ${openings.map((c, index) => `
+          ${index === cuts.length ? 'if (kartIndoor) {' : ''}
           if (kartX > ${n(c.x0)} && kartX < ${n(c.x1)} &&
               vKartCutWorld.z > ${n(c.z0)} && vKartCutWorld.z < ${n(c.z1)} &&
               vKartCutWorld.y > ${n(c.y0)} && vKartCutWorld.y < ${n(c.y1)}) {
             ${c.ramp ? cutSlope(c.ramp) : 'discard;'}
           }
         `).join('')}
+        ${indoorCuts.length ? '}' : ''}
       `);
     };
   }
+  return indoor;
 }
 
 export function addSouthWorld(T, scene, joinX = null, openStart = false) {

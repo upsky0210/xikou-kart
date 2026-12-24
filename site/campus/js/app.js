@@ -15,7 +15,7 @@ import { BLOCKY, STYLE, setStyle, mat, blockBox, Batch, mergeStatic, SPOTS, make
 const D = window.CAMPUS;
 const trialTrack = new URLSearchParams(location.search).get('track');
 const southTrial = window.KART_M1 && ['south-b1', 'campus-b1', 'campus-stage', 'campus-final'].includes(trialTrack)
-  ? await import('../../south-b1-route.js?build=20261117-full')
+  ? await import('../../south-b1-route.js?build=20261219-manual10')
   : null;
 
 /* ---------------- 中英文切換（雙語第一層：介面、地點名稱、導航、護照；老師對白和遊戲題目維持中文） ----------------
@@ -1399,6 +1399,7 @@ function buildFloor(f) {
     mark.position.set(mx0, f.y + 0.03, mz0);
     mark.userData.pulse = true;
     f.group.add(mark);
+    if (southTrial) continue;
     const sl = makeLabel(stairName(s), stairSub(s), mx0, f.y + 2.4, mz0, { bg: s.elevator ? '#2f6fb5' : '#d9730d', h: 1.0 });
     sl.userData.stairLbl = s;
     f.labels.add(sl);
@@ -1408,15 +1409,15 @@ function buildFloor(f) {
   Batch.collector = f.boxes;                               // 家具：記下範圍，算碰撞用
   if (!window.KART_M0) f.group.add(furnishFloor(f, WALL_T));
   Batch.collector = null;
-  // 房間名稱
-  for (const r of f.rooms) {
+  // Racing hides navigation labels. Avoid creating their canvas textures.
+  if (!southTrial) for (const r of f.rooms) {
     if (r.hidden || r.type === 'wc') continue;
     const lbl = makeLabel(rName(r), rSub(r), r.cx, (r.ground ? 0 : f.y) + 2.3, r.cz, { bg: r.type === 'class' ? '#c2410c' : '#1e3a5f' });
     lbl.userData.room = r;
     pickables.push(lbl);
     f.labels.add(lbl);
   }
-  for (const r of f.rooms) if (r.type === 'wc') f.labels.add(makeLabel('🚻', '', r.cx, f.y + 2.0, r.cz, { bg: '#555', h: 0.8 }));
+  if (!southTrial) for (const r of f.rooms) if (r.type === 'wc') f.labels.add(makeLabel('🚻', '', r.cx, f.y + 2.0, r.cz, { bg: '#555', h: 0.8 }));
   f.group.add(f.labels, f.navGroup);
   scene.add(f.group);
 }
@@ -7254,7 +7255,7 @@ function setupCollision() {
 
 /* ---------------- 啟動 ---------------- */
 
-await Promise.all([
+if (!southTrial) await Promise.all([
   document.fonts?.load('700 46px "Noto Sans TC"'),
   BLOCKY && document.fonts?.load('44px "Cubic 11"', '溪口國小'),
 ]).catch(() => {});
@@ -8283,7 +8284,7 @@ if (qRoom) {
   if (r) params.get('go') ? navigateTo(r) : focusRoom(r);
 }
 if (params.get('pano') && viewer.byImg[params.get('pano')]) openPano(viewer.byImg[params.get('pano')]);
-document.getElementById('loading').remove();
+if (!southTrial) document.getElementById('loading').remove();
 // 第一次來（而且不是從分享連結進來）：先選角色
 // 每次進網站都先選男生／女生（第三人稱）；用 ?room= ?pano= 分享連結進來的就不打擾
 document.querySelectorAll('[data-gender]').forEach((b) => b.classList.toggle('on', b.dataset.gender === savedGender()));
@@ -8450,7 +8451,8 @@ if (window.KART_M0) {
   for (const n of NPCS) n.g.visible = false;
   scene.fog = null;
   const { initScene } = southTrial
-    ? await import('../../south-b1-scene.js?build=20261117-full')
+    ? await import('../../south-b1-scene.js?build=20261219-manual10')
     : await import(window.KART_M1 ? '../../drive-scene.js?build=20261102-features1' : '../../m0-scene.js');
-  initScene({ THREE, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, groundAt, stepLighting:stepTime });
+  await initScene({ THREE, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, ground, groundAt, stepLighting:stepTime });
+  if (southTrial) document.getElementById('loading').remove();
 }
