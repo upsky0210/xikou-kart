@@ -1,5 +1,6 @@
+import {cameraCandidates,qualityRatio as ratioFor} from './render-budget.js?build=m3';
 import {groundTilt,playerDirectionInput,TrackRecovery} from './recovery-core.js?build=recovery1';
-import {SPEED_PRESENTATION as SPEED_VIEW} from './speed-feedback-config.js?build=m1-perf1';
+import {SPEED_PRESENTATION as SPEED_VIEW,M2} from './speed-feedback-config.js?build=m1-perf1';
 import {DirectionMonitor,RocketStart} from './race-features.js?build=20261102-features1';
 import {ROCKET} from './race-features-config.js?build=20261102-features1';
 import {ItemRace} from './item-core.js?build=20261102-features1';
@@ -8,7 +9,7 @@ import {makeSupplyBoxes} from './supply-boxes.js?build=20261102-features1';
 import {itemBlocker} from './item-geometry.js?build=20261102-features1';
 import { createRouteDriver } from './route-driver.js?build=20261102-features1';
 import { getDifficulty } from './difficulty-config.js?build=20261102-features1';
-import { speedPresentation } from './speed-feedback.js?build=20261102-features1';
+import { raceView } from './speed-feedback.js?build=20261102-features1';
 import { RACERS } from './racer-catalog.js?build=20261102-features1';
 import { Opponent, fleetPosition } from './opponent-core.js?build=20261102-features1';
 import { ACTIVE_ROUTE, LAPS, ROUTE_ID, ITEMS_ENABLED, ITEM_COUNT } from './session-config.js?build=20261102-features1';
@@ -28,7 +29,7 @@ export async function initScene(api){
   const {THREE:T,scene,renderer,camera,orbit,floors,rooms}=api;
   const elevated=['courtyard','grand'].includes(ROUTE_ID),cfg=elevated?COURTYARD_DRIVE:DRIVE,heightAt=ROUTE_ID==='grand'?(x,z)=>nearestOnCourtyard(x,z).error<2?courtyardHeightAt(x,z):0:elevated?courtyardHeightAt:()=>0;
   if(elevated)floors.find(f=>f.id==='1F').ceil.visible=true;
-  const optimization=prepareStaticScene(T,scene);
+  const optimization=prepareStaticScene(T,scene,true);
   renderer.shadowMap.enabled=false;renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
   orbit.enabled=false;camera.fov=58;camera.updateProjectionMatrix();
   const send=(type,data={})=>parent.postMessage({source:'kart-drive',type,...data},location.origin);
@@ -189,6 +190,7 @@ export async function initScene(api){
   addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==location.origin||e.data?.source!=='kart-controls')return;
     const m=e.data;
+    if(m.type==='quality')applyQuality(m.mode);
     if(m.type==='input')remote=playing&&!paused&&race?.phase!=='finished'?m.input:{};
     if(m.type==='racer'&&!playing)selectRacer(m.id,m.preview!==false);
     if(m.type==='start'){selectRacer(m.racer||profile.id);showGhost=m.ghostVisible!==false;startSession(m.mode,m.name,!!m.qa,m.ghost,m.qaSpeed,m.duel,m.difficulty);}
@@ -208,22 +210,43 @@ export async function initScene(api){
     if(m.type==='garage'){garage=true;garageStart=performance.now();previewOrbit=false;}
   });
 
+  let qualityMode='auto',perf=null;
+  function applyQuality(mode){
+    if(!['auto','low','medium','high'].includes(mode))return;
+    qualityMode=mode;
+    qualityFrames=qualityTime=0;
+    const ratio=ratioFor(mode,devicePixelRatio);
+    if(ratio!==renderer.getPixelRatio()){
+      perf?.quality(renderer.getPixelRatio(),ratio,performance.now(),'manual: '+mode);
+      renderer.setPixelRatio(ratio);
+    }
+    qualityRatio=ratio;
+  }
   let cameraSnap=true,last=performance.now(),lastSend=0,lastMetrics=0,samples=[],qualityFrames=0,qualityTime=0,qualityRatio=Math.min(devicePixelRatio,1.5);
   const target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray();
+  const nearbyBoxes=cameraCandidates(staticCameraBoxes);
   function constrainCamera(point){
     direction.copy(point).sub(target);const len=direction.length();if(len<.01)return point;
     ray.set(target,direction.divideScalar(len));let nearest=len;
-    for(const b of staticCameraBoxes)if(ray.intersectBox(b,hit)){const d=hit.distanceTo(target);if(d>.05)nearest=Math.min(nearest,Math.max(elevated?.15:.9,d-.28));}
+    for(const b of nearbyBoxes(target,len))if(ray.intersectBox(b,hit)){const d=hit.distanceTo(target);if(d>.05)nearest=Math.min(nearest,Math.max(elevated?.15:.9,d-.28));}
     return point.copy(target).addScaledVector(direction,nearest);
   }
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  let turnLead=0,insideCorridor=false;
   function updateCamera(dt){
+    if(paused&&!cameraSnap)return;
     const y=heightAt(state.x,state.z),covered=elevated&&(f1.ceilRects||[]).some(r=>state.x>=r.x1-.6&&state.x<=r.x2+.6&&state.z>=r.z1-.6&&state.z<=r.z2+.6);
-    const fx=Math.sin(state.yaw),fz=Math.cos(state.yaw),view=speedPresentation(state.speed,state.boostRemaining>0||state.itemEffects?.milk>0,covered),distance=view.distance;
+    const fx=Math.sin(state.yaw),fz=Math.cos(state.yaw),view=raceView(state,covered,reducedMotion.matches),distance=view.distance;
+    insideCorridor=covered;
+    turnLead=cameraSnap?view.lead:turnLead+(view.lead-turnLead)*(1-Math.exp(-M2.turnResponse*dt));
+    if(covered)turnLead=Math.max(-M2.coveredLead,Math.min(M2.coveredLead,turnLead));
     const fov=view.fov;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*SPEED_VIEW.camera.fovResponse);camera.updateProjectionMatrix();}
     target.set(state.x,y+SPEED_VIEW.camera.targetHeight,state.z);
     desired.set(state.x-fx*distance,y+view.height,state.z-fz*distance);constrainCamera(desired);
     if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else camera.position.lerp(desired,1-Math.exp(-DRIVE.cameraSmoothing*dt));
-    constrainCamera(camera.position);camera.lookAt(state.x+fx*(covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead),y+SPEED_VIEW.camera.lookHeight,state.z+fz*(covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead));
+    constrainCamera(camera.position);
+    const ahead=covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead;
+    camera.lookAt(state.x+fx*ahead+fz*turnLead,y+SPEED_VIEW.camera.lookHeight,state.z+fz*ahead-fx*turnLead);
   }
   const report={route:ROUTE_ID,laps:LAPS,layout:D.layoutVersion,layoutBounds:D.outdoor.wall,northGap:D.outdoor.northGap??null,optimization,obstacles,walls,bounds,spawns,supplies,config:Object.fromEntries(Object.entries(cfg).filter(([,v])=>typeof v!=='function')),...(elevated?{sourceBoxes:f1.boxes,ceilings:f1.ceilRects,platforms:f1.walk.filter(w=>w.kind!=='outdoor').map(w=>({bounds:w.m,kind:w.kind,name:w.room?.name}))}:{})};
   const data=document.createElement('script');data.type='application/json';data.id='drive-world';data.textContent=JSON.stringify(report);document.body.append(data);
@@ -250,7 +273,7 @@ export async function initScene(api){
     while(remaining>1e-8&&race.phase!=='finished'){const dt=Math.min(1/60,remaining);tickRace(dt);remaining-=dt;}
   }
   // M1 instrumentation is loaded only on explicit request. No physics changes.
-  const perf=new URLSearchParams(location.search).get('perf')==='1'
+  perf=new URLSearchParams(location.search).get('perf')==='1'
     ? (await import('./perf-scene.js?build=m1-perf1')).installScenePerf({renderer,simulation,getOpponents:()=>opponents,
       getSession:()=>({id:race?.id??'menu',track:ROUTE_ID,mode:ITEMS_ENABLED?'items':mode==='practice'?'practice':duel?'duel':'time-trial',laps:LAPS,opponents:opponents.length,difficulty,qa:!!qaDriver,phase:race?.phase??(playing&&mode==='practice'?'practice':'menu')}),
       counts:{staticCameraBoxes:staticCameraBoxes.length,obstacles:obstacles.length,walls:walls.length},send,build:new URL(import.meta.url).searchParams.get('build')??'local'}) : null;
@@ -272,7 +295,7 @@ export async function initScene(api){
     itemWorld?.update(playing&&race?.phase!=='finished');
     gateMarkers.forEach((mesh,i)=>{mesh.visible=playing&&mode==='race'&&race?.phase!=='finished'&&i===(race?.expected??0)%gates.length;});
     for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);rivalModel.car.position.set(r.x,y+.075,r.z);const tilt=groundTilt(heightAt,r.x,r.z,r.yaw);rivalModel.car.rotation.set(tilt.pitch,r.yaw,tilt.roll,'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
-    if(elevated&&trackRecovery.update({height:heightAt(state.x,state.z),lastGateHeight:race?heightAt(gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].x,gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].z):0,error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,dt:Math.min(elapsed,DRIVE.maxFrameTime),active:playing&&!paused&&race?.phase==='racing'})){reset();race.say('已救援回到最後檢查點，計時繼續',3);}
+    if(elevated&&trackRecovery.update({height:heightAt(state.x,state.z),lastGateHeight:race?heightAt(gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].x,gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].z):0,error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,dt:Math.min(elapsed,DRIVE.maxFrameTime),paused,active:playing&&race?.phase==='racing'})){reset();race.say('已救援回到最後檢查點，計時繼續',3);}
     const floorY=heightAt(state.x,state.z);state.groundHeight=floorY;
     car.position.set(state.x,floorY+.075,state.z);car.rotation.set(0,state.yaw,0,'YXZ');
     if(elevated){const tilt=groundTilt(heightAt,state.x,state.z,state.yaw);car.rotation.x=tilt.pitch;car.rotation.z=tilt.roll;}
@@ -292,12 +315,22 @@ export async function initScene(api){
     api.stepLighting?.(Math.min(elapsed,.1));
     const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);
     // Reduce fill cost on slower devices without changing physics or input rate.
-    qualityFrames++;qualityTime+=Math.min(elapsed,1);
-    if(qualityTime>=2){if(qualityFrames/qualityTime<28&&qualityRatio>.65){const oldRatio=qualityRatio;qualityRatio=Math.max(.65,qualityRatio-.25);perf?.quality(oldRatio,qualityRatio,now);renderer.setPixelRatio(qualityRatio);renderer.setSize(innerWidth,innerHeight);}qualityFrames=0;qualityTime=0;}
+    if(qualityMode==='auto'&&playing&&!paused&&!document.hidden&&elapsed>0&&elapsed<1){
+      qualityFrames++;qualityTime+=elapsed;
+      if(qualityTime>=2){
+        if(qualityFrames/qualityTime<28&&qualityRatio>.65){
+          const oldRatio=qualityRatio;
+          qualityRatio=Math.max(.65,qualityRatio-.25);
+          perf?.quality(oldRatio,qualityRatio,now);
+          renderer.setPixelRatio(qualityRatio);
+        }
+        qualityFrames=qualityTime=0;
+      }
+    }else qualityFrames=qualityTime=0;
     if(elapsed>0)samples.push(elapsed);if(samples.length>180)samples.shift();
     const syncStarted=perf?.mark();
     if(now-lastSend>75){
-      const status={...state,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
+      const status={...state,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
       send('state',{state:status});lastSend=now;
       let pre=document.getElementById('drive-state');if(!pre){pre=document.createElement('script');pre.id='drive-state';pre.type='application/json';document.body.append(pre);}pre.textContent=JSON.stringify(status);
     }

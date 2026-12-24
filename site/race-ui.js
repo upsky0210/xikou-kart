@@ -141,6 +141,15 @@ function chooseRacer(id,preview=true){selectedRacer=getRacer(id).id;const r=getR
 for(const r of RACERS){const b=document.createElement('button');b.type='button';b.className='racer-choice';b.dataset.racer=r.id;b.setAttribute('aria-label',`${r.name} ${r.nickname}`);b.innerHTML=racerPortrait(r)+`<span>${r.name}</span>`;b.onclick=()=>chooseRacer(r.id);$('#racerGrid').append(b);}chooseRacer(selectedRacer,false);
 $('#playerName').addEventListener('input',()=>{ghostSummary();try{if(!QA)storage?.setItem('xikou-kart.playerName',cleanName($('#playerName').value));}catch{}});
 $('#mute').onclick=()=>{muted=!muted;sound.unlock();updateSettings();try{storage?.setItem('xikou-kart.muted',muted?'1':'0');}catch{}};
+const qualitySetting=$('#qualitySetting');
+try{
+  const saved=storage?.getItem('xikou-kart.quality');
+  if([...qualitySetting.options].some(option=>option.value===saved))qualitySetting.value=saved;
+}catch{}
+qualitySetting.onchange=()=>{
+  send('quality',{mode:qualitySetting.value});
+  try{storage?.setItem('xikou-kart.quality',qualitySetting.value);}catch{}
+};
 $('#muteSetting').onchange=e=>{muted=e.target.checked;sound.unlock();updateSettings();try{storage?.setItem('xikou-kart.muted',muted?'1':'0');}catch{}};
 $('#ghostSetting').onchange=e=>{ghostEnabled=e.target.checked;send('ghostVisibility',{visible:ghostEnabled});try{storage?.setItem('xikou-kart.showGhost',ghostEnabled?'1':'0');}catch{}};
 $('#previewKart').onclick=()=>{previewActive=false;$('#previewCampus').textContent='巡覽校園';send('garage');toast('車輛與車手展示 · 按開始即可出發');};
@@ -176,6 +185,7 @@ for(const button of document.querySelectorAll('[data-action]')){
 addEventListener('message',e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.source!=='kart-drive')return;const data=e.data;
   if(data.type==='ready'){
+    send('quality',{mode:qualitySetting.value});
     send('lightingQuery');
     ready=true;chooseRacer(selectedRacer,true);$('#start').disabled=false;setMode(selectedMode);$('#loadHint').textContent='WASD／方向鍵駕駛 · 平板可同時按油門與轉向';document.body.dataset.ready='true';
     const pre=document.createElement('script');pre.id='game-report';pre.type='application/json';pre.textContent=JSON.stringify(data);document.body.append(pre);

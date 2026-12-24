@@ -20,3 +20,21 @@ sound.updateDrive({playing:true,paused:true,speed:10});assert.equal(sound.engine
 sound.updateDrive({playing:true,speed:10,race:{phase:'finished'}});assert.equal(sound.engine.gain.gain.events.at(-1),0);
 sound.setMuted(true);assert.equal(sound.master.gain.events.at(-1),0);sound.updateDrive({});
 console.log('PASS: daylight storage isolation, speed perspective, reverse/indoor limits, paused/finished/muted engine audio');
+
+const {raceView}=await import('../site/speed-feedback.js');
+const moving={speed:11,steering:.35};
+const straight=raceView(moving),boosted=raceView({...moving,boostRemaining:1});
+assert.ok(straight.fov>fast.fov && boosted.fov>straight.fov);
+assert.ok(boosted.distance>straight.distance && boosted.lines>straight.lines);
+assert.deepEqual(raceView({...moving,itemEffects:{milk:1}}),boosted);
+const slide=raceView({...moving,drifting:true});
+assert.ok(slide.drift>0 && slide.lead>straight.lead && slide.lines>straight.lines);
+assert.equal(raceView({...moving,steering:-.35}).lead,-straight.lead);
+const tunnel=raceView({...moving,boostRemaining:1},true);
+assert.equal(tunnel.distance,indoor.distance);
+assert.equal(tunnel.fov,indoor.fov);
+assert.ok(tunnel.lead<straight.lead && tunnel.lines<straight.lines);
+for(const view of [raceView(moving,false,true),raceView({speed:-3,steering:.4}),raceView({speed:0})]){
+  assert.equal(view.lead,0);assert.equal(view.lines,0);
+}
+console.log('PASS M2 boost, drift, mirrored steering, corridor limits, reverse and reduced motion');

@@ -36,7 +36,7 @@ export function installScenePerf({renderer,simulation,getOpponents,getSession,co
   },
   mark(){return measuring?clock():0;},
   endStage(name,start){if(measuring)frame[name]+=clock()-start;},
-  quality(from,to,now){if(measuring)qualityChanges.push({measurementMs:stats.durationMs,from,to,reason:'existing adaptive FPS < 28',atFrame:stats.frames.length});},
+  quality(from,to,now,reason='adaptive FPS < 28'){if(measuring)qualityChanges.push({measurementMs:stats.durationMs,from,to,reason,atFrame:stats.frames.length});},
   end(now){
    if(frame.accept){const {ms,accept,...channels}=frame;channels.drawCalls=renderer.info.render.calls;channels.triangles=renderer.info.render.triangles;channels.totalSteps=channels.playerSteps+getOpponents().reduce((n,_,i)=>n+(channels['aiSteps'+i]??0),0);stats.add(ms,channels);if(stats.limitReached){environmentAtStop=environment();measuring=false;reason='已達量測容量上限，結果已保留';}}
    if(now-lastReport>=PERF.reportIntervalMs){report();lastReport=now;}

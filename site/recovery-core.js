@@ -14,8 +14,9 @@ export function playerDirectionInput(s,input){
 export class TrackRecovery {
  constructor(){this.reset();}
  reset(){this.previous=null;this.pending=0;this.stalled=0;}
- update({height,lastGateHeight,error,speed,dt,active}){
+ update({height,lastGateHeight,error,speed,dt,active,paused=false}){
   if(!active||!C.enabled){this.reset();return false;}
+  if(paused)return false;
   if(this.previous!==null&&this.previous-height>C.dropHeight)this.pending=C.waitSeconds;
   this.previous=height;
   if(height>C.groundHeight){this.pending=0;this.stalled=0;return false;}

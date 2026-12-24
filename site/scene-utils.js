@@ -53,7 +53,8 @@ function mergeStaticBuffers(T, meshes) {
     indices += geometry.index?.count ?? geometry.attributes.position.count;
   }
   const result = new T.BufferGeometry();
-  const index = vertices < 65535 ? new Uint16Array(indices) : new Uint32Array(indices);
+  // Fully expanded batches already have one vertex per triangle corner.
+  const index = !meshes.some(o=>o.geometry.index) ? null : vertices < 65535 ? new Uint16Array(indices) : new Uint32Array(indices);
   const position = new Float32Array(vertices * 3);
   const normal = new Float32Array(vertices * 3);
   const uv = new Float32Array(vertices * 2);
@@ -65,7 +66,7 @@ function mergeStaticBuffers(T, meshes) {
     const count = a.position.count;
     const source = geometry.index?.array;
     const length = source?.length ?? count;
-    for (let i = 0; i < length; i++) index[cursor++] = offset + (source ? source[i] : i);
+    if (index) for (let i = 0; i < length; i++) index[cursor++] = offset + (source ? source[i] : i);
     const p = position.subarray(offset * 3, (offset + count) * 3);
     const n = normal.subarray(offset * 3, (offset + count) * 3);
     p.set(a.position.array);
@@ -76,7 +77,7 @@ function mergeStaticBuffers(T, meshes) {
     if (a.color) color.set(a.color.array, offset * 3);
     offset += count;
   }
-  result.setIndex(new T.BufferAttribute(index, 1));
+  if (index) result.setIndex(new T.BufferAttribute(index, 1));
   result.setAttribute('position', new T.BufferAttribute(position, 3));
   result.setAttribute('normal', new T.BufferAttribute(normal, 3));
   result.setAttribute('uv', new T.BufferAttribute(uv, 2));

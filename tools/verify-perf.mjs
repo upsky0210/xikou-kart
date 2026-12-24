@@ -24,3 +24,23 @@ control('stop');perf.begin(5000,16,true);perf.end(5000);assert.equal(messages.at
 control('start');session={id:'two',phase:'racing',mode:'duel'};perf.begin(6000,16,true);perf.end(6000);assert.equal(messages.at(-1).measuring,false);assert.equal(messages.at(-1).session.id,'one');
 const scene=fs.readFileSync(new URL('../site/drive-scene.js',import.meta.url),'utf8');assert.match(scene,/get\('perf'\)==='1'[\s\S]*import\('\.\/perf-scene/);assert.match(fs.readFileSync(new URL('../site/play.html',import.meta.url),'utf8'),/q.get\('perf'\)==='1'/);
 console.log('PASS per-car steps, discarded menu/pause boundary frames, stop/freeze, session isolation, GPU fallback and opt-in module gate');
+
+const {cameraCandidates,qualityRatio}=await import('../site/render-budget.js');
+const boxes=Array.from({length:180},(_,i)=>{
+  const x=(i%15-7)*5,z=(Math.floor(i/15)-6)*5;
+  return {min:{x,z},max:{x:x+2,z:z+3}};
+});
+const nearby=cameraCandidates(boxes);
+for(let x=-40;x<=40;x+=2)for(let z=-36;z<=36;z+=2){
+  const candidates=nearby({x,z},7);
+  for(const box of boxes){
+    const dx=Math.max(0,box.min.x-x,x-box.max.x);
+    const dz=Math.max(0,box.min.z-z,z-box.max.z);
+    if(dx*dx+dz*dz<=49)assert.ok(candidates.includes(box));
+  }
+}
+assert.ok(nearby({x:0,z:0},5).length<boxes.length/2);
+assert.equal(nearby({x:1,z:-1},7.01),boxes);
+assert.deepEqual(['low','medium','high','auto'].map(mode=>qualityRatio(mode,2)),[.7,.9,1.5,1.5]);
+assert.equal(qualityRatio('high',1),1);
+console.log('PASS M3 camera grid boundaries, long-ray fallback and quality limits');

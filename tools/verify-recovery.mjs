@@ -14,3 +14,18 @@ const race=new RaceSession({gates:makeGates(ROUTES.grand),laps:1}).begin();race.
 const grid=new SpatialGrid(),s=createState({x:0,z:0,yaw:0});s.speed=-3;s.steering=.5;let t=0;while(s.speed<0&&t<2){step(s,playerDirectionInput(s,{throttle:true,left:true}),1/120,grid,null,DRIVE);t+=1/120;}assert.ok(Math.abs(s.yaw)<.02,'direction change stays straight');
 for(const speed of [1,5,11,-1,-3]){const a=createState({x:0,z:0,yaw:0}),b=createState({x:0,z:0,yaw:0});a.speed=b.speed=speed;const input=speed>0?{throttle:true,left:true}:{brake:true,left:true};for(let i=0;i<120;i++){step(a,playerDirectionInput(a,input),1/120,grid,null,DRIVE);step(b,input,1/120,grid,null,DRIVE);}assert.deepEqual(a,b);}
 console.log('PASS reverse-to-forward recentering; steady forward/reverse physics identical');
+
+// Pausing must preserve both timers without counting background time.
+for(const fall of [true,false]){
+  const recovery=new TrackRecovery();
+  const tick=(extra={})=>recovery.update({height:0,lastGateHeight:1.2,error:3,speed:fall?3:0,dt:.125,active:true,...extra});
+  if(fall)tick({height:1.2});
+  const steps=fall?12:16;
+  for(let i=0;i<steps-1;i++)assert.equal(tick(),false);
+  for(let i=0;i<80;i++)assert.equal(tick({paused:true}),false);
+  assert.equal(tick(),true);
+  assert.equal(tick(),false);
+  tick({height:1.2});tick();tick({active:false,paused:true});
+  assert.equal(recovery.pending,0);assert.equal(recovery.stalled,0);
+}
+console.log('PASS pause freezes fall and stall timers; session exit clears both');
