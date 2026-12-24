@@ -1,3 +1,4 @@
+import {groundTilt,playerDirectionInput,TrackRecovery} from './recovery-core.js?build=recovery1';
 import {SPEED_PRESENTATION as SPEED_VIEW} from './speed-feedback-config.js?build=m1-perf1';
 import {DirectionMonitor,RocketStart} from './race-features.js?build=20261102-features1';
 import {ROCKET} from './race-features-config.js?build=20261102-features1';
@@ -89,7 +90,7 @@ export async function initScene(api){
   const itemWorld=ITEMS_ENABLED?new ItemWorld(T,scene):null,clearItemLine=itemBlocker(obstacles,walls);let itemRace=null;
   let spawnId='field',safe={...spawns.field},safeDistance=0,playing=false,paused=false,collisionUntil=0;
   let difficulty='normal',duel=false,opponents=[],rivalModels=[];
-  const directionMonitor=new DirectionMonitor(),rocketStart=new RocketStart();
+  const trackRecovery=new TrackRecovery(),directionMonitor=new DirectionMonitor(),rocketStart=new RocketStart();
   let mode='practice',race=null,finishSent=false,qaDriver=null,sessionName='訪客';
   let recorder=null,bestGhost=null,showGhost=true,previewOrbit=false,garage=false,garageStart=0;
   const gates=makeGates(),gateMarkers=gates.map(g=>{
@@ -133,7 +134,7 @@ export async function initScene(api){
     if(!contacts(createState(pose),grid,cfg).length)trackSafe.push(pose);
   }
   function reset(full=false){
-    clearInputs();
+    clearInputs();trackRecovery.reset();
     if(race?.phase==='finished'&&!full)return;
     const destination=!full&&mode==='race'&&race?race.resetPose():full?spawns[spawnId]:(spawnId==='field'||elevated)?trackSafe.reduce((best,p)=>Math.hypot(p.x-state.x,p.z-state.z)<Math.hypot(best.x-state.x,best.z-state.z)?p:best,trackSafe[0]||spawns.field):safe;
     resetState(state,destination);safeDistance=0;collisionUntil=0;cameraSnap=true;send('reset',{spawn:SPAWNS[spawnId].label,initial:full});
@@ -143,7 +144,7 @@ export async function initScene(api){
   function setSpawn(id){if(!spawns[id])return;spawnId=id;safe={...spawns[id]};safeDistance=0;reset(true);}
   async function startSession(nextMode='race',name=sessionName,qa=false,ghost=bestGhost,qaSpeed=7.6,withRival=false,nextDifficulty=difficulty){
     itemRace?.stop();itemRace=null;itemWorld?.attach(null);delete state.itemEffects;
-    directionMonitor.reset();rocketStart.reset();delete state.rocketRemaining;delete state.rocketOutcome;
+    trackRecovery.reset();directionMonitor.reset();rocketStart.reset();delete state.rocketRemaining;delete state.rocketOutcome;
     difficulty=getDifficulty(nextDifficulty).id;
     duel=!!withRival;opponents=[];for(const model of rivalModels)model.car.visible=false;
     mode=nextMode==='practice'?'practice':'race';sessionName=name;race=null;finishSent=false;qaDriver=null;recorder=null;bestGhost=ITEMS_ENABLED?null:validGhost(ghost,name);previewOrbit=false;garage=false;
@@ -235,7 +236,7 @@ export async function initScene(api){
     const outcome=rocketStart.update(!qaDriver&&input().throttle,race.phase==='countdown'?-race.countdown:race.elapsed);
     if(outcome!=='pending'&&!state.rocketOutcome){state.rocketOutcome=outcome;state.rocketRemaining=outcome==='boost'?ROCKET.boostSeconds:outcome==='burn'?ROCKET.burnSeconds:0;}
     if(previousPhase==='countdown'&&race.phase==='racing')recorder?.record(0,state,false,true);
-    simulation.advance(span.driveSeconds,qaDriver&&race.phase==='racing'?qaDriver:input(),(from,to,a,b)=>{
+    simulation.advance(span.driveSeconds,qaDriver&&race.phase==='racing'?qaDriver:s=>playerDirectionInput(s,input()),(from,to,a,b)=>{
       const finished=race.observeMove(from,to,span.fromTime+(span.toTime-span.fromTime)*a,span.fromTime+(span.toTime-span.fromTime)*b);
       recorder?.record(finished?race.elapsed:span.fromTime+(span.toTime-span.fromTime)*b,state,false,finished);
       if(finished){state.speed=0;clearInputs();return false;}
@@ -270,17 +271,18 @@ export async function initScene(api){
     }else simulation.clear();
     itemWorld?.update(playing&&race?.phase!=='finished');
     gateMarkers.forEach((mesh,i)=>{mesh.visible=playing&&mode==='race'&&race?.phase!=='finished'&&i===(race?.expected??0)%gates.length;});
-    for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);rivalModel.car.position.set(r.x,y+.075,r.z);rivalModel.car.rotation.set(-Math.atan2(heightAt(r.x+fx*.1,r.z+fz*.1)-y,.1),r.yaw,Math.atan2(heightAt(r.x+fz*.1,r.z-fx*.1)-y,.1),'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
+    for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);rivalModel.car.position.set(r.x,y+.075,r.z);const tilt=groundTilt(heightAt,r.x,r.z,r.yaw);rivalModel.car.rotation.set(tilt.pitch,r.yaw,tilt.roll,'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
+    if(elevated&&trackRecovery.update({height:heightAt(state.x,state.z),lastGateHeight:race?heightAt(gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].x,gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].z):0,error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,dt:Math.min(elapsed,DRIVE.maxFrameTime),active:playing&&!paused&&race?.phase==='racing'})){reset();race.say('已救援回到最後檢查點，計時繼續',3);}
     const floorY=heightAt(state.x,state.z);state.groundHeight=floorY;
     car.position.set(state.x,floorY+.075,state.z);car.rotation.set(0,state.yaw,0,'YXZ');
-    if(elevated){const fx=Math.sin(state.yaw),fz=Math.cos(state.yaw);car.rotation.x=-Math.atan2(heightAt(state.x+fx*.1,state.z+fz*.1)-floorY,.1);car.rotation.z=Math.atan2(heightAt(state.x+fz*.1,state.z-fx*.1)-floorY,.1);}
+    if(elevated){const tilt=groundTilt(heightAt,state.x,state.z,state.yaw);car.rotation.x=tilt.pitch;car.rotation.z=tilt.roll;}
     shadow.position.set(state.x,floorY+.125,state.z);shadow.rotation.z=-state.yaw;
     for(const flame of flames){flame.visible=playing&&!paused&&(state.boostRemaining>0||state.itemEffects?.milk>0);flame.scale.y=.9+Math.sin(now*.025)*.12;}
     if(state.drifting&&now-lastSpark>45){sparkHistory.unshift({x:state.x-Math.sin(state.yaw)*.65,z:state.z-Math.cos(state.yaw)*.65,t:now});lastSpark=now;}
     while(sparkHistory.length>sparkCount||sparkHistory.length&&now-sparkHistory.at(-1).t>350)sparkHistory.pop();
     spark.visible=sparkHistory.length>0;for(let i=0;i<sparkCount;i++){const p=sparkHistory[i];sparkDummy.position.set(p?.x??0,.19,p?.z??0);sparkDummy.scale.setScalar(p?Math.max(0,1-(now-p.t)/350):0);sparkDummy.updateMatrix();spark.setMatrixAt(i,sparkDummy.matrix);}spark.instanceMatrix.needsUpdate=true;
     const ghost=playing&&mode==='race'&&race&&bestGhost&&showGhost?ghostPose(bestGhost,race.phase==='countdown'?0:race.elapsed):null;
-    ghostModel.visible=!!ghost;if(ghost){ghostModel.position.set(ghost.x,heightAt(ghost.x,ghost.z)+.075,ghost.z);ghostModel.rotation.set(0,ghost.yaw,0,'YXZ');if(elevated){const y=heightAt(ghost.x,ghost.z),fx=Math.sin(ghost.yaw),fz=Math.cos(ghost.yaw);ghostModel.rotation.x=-Math.atan2(heightAt(ghost.x+fx*.1,ghost.z+fz*.1)-y,.1);ghostModel.rotation.z=Math.atan2(heightAt(ghost.x+fz*.1,ghost.z-fx*.1)-y,.1);}}
+    ghostModel.visible=!!ghost;if(ghost){ghostModel.position.set(ghost.x,heightAt(ghost.x,ghost.z)+.075,ghost.z);ghostModel.rotation.set(0,ghost.yaw,0,'YXZ');if(elevated){const tilt=groundTilt(heightAt,ghost.x,ghost.z,ghost.yaw);ghostModel.rotation.x=tilt.pitch;ghostModel.rotation.z=tilt.roll;}}
     body.material.color.set(now<collisionUntil?'#e98758':profile.paint);
     for(const w of wheels){if(w.front)w.pivot.rotation.y=state.steering;w.tire.rotation.x+=state.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}
     steeringWheel.rotation.z=-state.steering;driver.rotation.z=-state.steering*Math.min(1,Math.abs(state.speed)/8)*.12;head.rotation.y=!playing&&garage?Math.sin(now*.0014)*.045:0;

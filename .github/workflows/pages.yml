@@ -43,6 +43,8 @@ jobs:
         run: node tools/verify-race-features.mjs
       - name: Check optional M1 perf metrics and unchanged presentation
         run: node tools/verify-perf.mjs
+      - name: Check terrain edge and reverse recovery
+        run: node tools/verify-recovery.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload game
