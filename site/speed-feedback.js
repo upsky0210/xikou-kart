@@ -1,12 +1,13 @@
+import {SPEED_PRESENTATION as C} from './speed-feedback-config.js?build=m1-perf1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function speedPresentation(speed=0,boost=false,covered=false){
-  const forward=Math.max(0,speed),k=clamp(forward/11,0,1);
+  const forward=Math.max(0,speed),k=clamp(forward/C.referenceSpeed,0,1);
   return {
-    fov:covered?68+6*k:60+15*k+(boost?5:0),
-    distance:covered?3.7:5.0-.9*k,
-    height:covered?2.5:2.6-.3*k,
-    lines:clamp((forward-5)/8,0,.65)*(boost?1.25:1),
-    pitch:65+forward*14+(boost?25:0),
+    fov:covered?C.covered.fov+C.covered.fovRange*k:C.outdoor.fov+C.outdoor.fovRange*k+(boost?C.outdoor.boostFov:0),
+    distance:covered?C.covered.distance:C.outdoor.distance+C.outdoor.distanceRange*k,
+    height:covered?C.covered.height:C.outdoor.height+C.outdoor.heightRange*k,
+    lines:clamp((forward-C.lines.startSpeed)/C.lines.speedRange,0,C.lines.max)*(boost?C.lines.boostMultiplier:1),
+    pitch:C.engine.basePitch+forward*C.engine.pitchPerSpeed+(boost?C.engine.boostPitch:0),
   };
 }
 
@@ -19,15 +20,15 @@ export class SpeedFeedback {
     const render=now=>{requestAnimationFrame(render);const c=this.canvas,ctx=this.ctx;if(!ctx)return;
       if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight;}
       ctx.clearRect(0,0,c.width,c.height);
-      if(!this.active||this.motion.matches||now-this.updated>700||this.amount<.01)return;
-      ctx.strokeStyle=`rgba(235,254,255,${this.amount*.55})`;ctx.lineWidth=1.7;
-      const cx=c.width*.5,cy=c.height*.56;
-      for(let i=0;i<26;i++){
-        const a=i*2.399963,phase=(now*(.0005+this.amount*.0006)+i*.618)%1,r=.76+phase*.36;
-        const ux=Math.cos(a),uy=Math.sin(a),edge=Math.min(c.width*.5/Math.max(.01,Math.abs(ux)),c.height*.5/Math.max(.01,Math.abs(uy)));
+      if(!this.active||this.motion.matches||now-this.updated>C.streaks.staleMs||this.amount<C.streaks.minAmount)return;
+      ctx.strokeStyle=`rgba(235,254,255,${this.amount*C.streaks.alpha})`;ctx.lineWidth=C.streaks.width;
+      const cx=c.width*C.streaks.centerX,cy=c.height*C.streaks.centerY;
+      for(let i=0;i<C.streaks.count;i++){
+        const a=i*C.streaks.angleStep,phase=(now*(C.streaks.baseRate+this.amount*C.streaks.amountRate)+i*C.streaks.phaseOffset)%1,r=C.streaks.radius+phase*C.streaks.travel;
+        const ux=Math.cos(a),uy=Math.sin(a),edge=Math.min(c.width*.5/Math.max(C.streaks.edgeEpsilon,Math.abs(ux)),c.height*.5/Math.max(C.streaks.edgeEpsilon,Math.abs(uy)));
         const x=ux*edge,y=uy*edge;
         // Keep the central 65% free of overlays.
-        ctx.beginPath();ctx.moveTo(cx+x*r,cy+y*r);ctx.lineTo(cx+x*(r+.045+this.amount*.09),cy+y*(r+.045+this.amount*.09));ctx.stroke();
+        ctx.beginPath();ctx.moveTo(cx+x*r,cy+y*r);ctx.lineTo(cx+x*(r+C.streaks.length+this.amount*C.streaks.amountLength),cy+y*(r+C.streaks.length+this.amount*C.streaks.amountLength));ctx.stroke();
       }
     };requestAnimationFrame(render);
   }

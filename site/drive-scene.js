@@ -1,3 +1,4 @@
+import {SPEED_PRESENTATION as SPEED_VIEW} from './speed-feedback-config.js?build=m1-perf1';
 import {DirectionMonitor,RocketStart} from './race-features.js?build=20261102-features1';
 import {ROCKET} from './race-features-config.js?build=20261102-features1';
 import {ItemRace} from './item-core.js?build=20261102-features1';
@@ -22,7 +23,7 @@ import { cancelDrift } from './effects-core.js?build=20261102-features1';
 import { courtyardHeightAt,nearestOnCourtyard } from './courtyard-route.js?build=20261102-features1';
 import { COURTYARD_DRIVE,ElevationGrid,wallHeight,addCourtyardSurface } from './courtyard-world.js?build=20261102-features1';
 
-export function initScene(api){
+export async function initScene(api){
   const {THREE:T,scene,renderer,camera,orbit,floors,rooms}=api;
   const elevated=['courtyard','grand'].includes(ROUTE_ID),cfg=elevated?COURTYARD_DRIVE:DRIVE,heightAt=ROUTE_ID==='grand'?(x,z)=>nearestOnCourtyard(x,z).error<2?courtyardHeightAt(x,z):0:elevated?courtyardHeightAt:()=>0;
   if(elevated)floors.find(f=>f.id==='1F').ceil.visible=true;
@@ -217,11 +218,11 @@ export function initScene(api){
   function updateCamera(dt){
     const y=heightAt(state.x,state.z),covered=elevated&&(f1.ceilRects||[]).some(r=>state.x>=r.x1-.6&&state.x<=r.x2+.6&&state.z>=r.z1-.6&&state.z<=r.z2+.6);
     const fx=Math.sin(state.yaw),fz=Math.cos(state.yaw),view=speedPresentation(state.speed,state.boostRemaining>0||state.itemEffects?.milk>0,covered),distance=view.distance;
-    const fov=view.fov;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix();}
-    target.set(state.x,y+1.05,state.z);
+    const fov=view.fov;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*SPEED_VIEW.camera.fovResponse);camera.updateProjectionMatrix();}
+    target.set(state.x,y+SPEED_VIEW.camera.targetHeight,state.z);
     desired.set(state.x-fx*distance,y+view.height,state.z-fz*distance);constrainCamera(desired);
     if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else camera.position.lerp(desired,1-Math.exp(-DRIVE.cameraSmoothing*dt));
-    constrainCamera(camera.position);camera.lookAt(state.x+fx*(covered?1:2),y+1.0,state.z+fz*(covered?1:2));
+    constrainCamera(camera.position);camera.lookAt(state.x+fx*(covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead),y+SPEED_VIEW.camera.lookHeight,state.z+fz*(covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead));
   }
   const report={route:ROUTE_ID,laps:LAPS,layout:D.layoutVersion,layoutBounds:D.outdoor.wall,northGap:D.outdoor.northGap??null,optimization,obstacles,walls,bounds,spawns,supplies,config:Object.fromEntries(Object.entries(cfg).filter(([,v])=>typeof v!=='function')),...(elevated?{sourceBoxes:f1.boxes,ceilings:f1.ceilRects,platforms:f1.walk.filter(w=>w.kind!=='outdoor').map(w=>({bounds:w.m,kind:w.kind,name:w.room?.name}))}:{})};
   const data=document.createElement('script');data.type='application/json';data.id='drive-world';data.textContent=JSON.stringify(report);document.body.append(data);
@@ -247,9 +248,15 @@ export function initScene(api){
     let remaining=Math.max(0,Math.min(DRIVE.maxFrameTime,seconds));
     while(remaining>1e-8&&race.phase!=='finished'){const dt=Math.min(1/60,remaining);tickRace(dt);remaining-=dt;}
   }
+  // M1 instrumentation is loaded only on explicit request. No physics changes.
+  const perf=new URLSearchParams(location.search).get('perf')==='1'
+    ? (await import('./perf-scene.js?build=m1-perf1')).installScenePerf({renderer,simulation,getOpponents:()=>opponents,
+      getSession:()=>({id:race?.id??'menu',track:ROUTE_ID,mode:ITEMS_ENABLED?'items':mode==='practice'?'practice':duel?'duel':'time-trial',laps:LAPS,opponents:opponents.length,difficulty,qa:!!qaDriver,phase:race?.phase??(playing&&mode==='practice'?'practice':'menu')}),
+      counts:{staticCameraBoxes:staticCameraBoxes.length,obstacles:obstacles.length,walls:walls.length},send,build:new URL(import.meta.url).searchParams.get('build')??'local'}) : null;
   function loop(now){
     requestAnimationFrame(loop);const elapsed=(now-last)/1000;last=now;
     if(document.hidden){simulation.clear();return;}
+    perf?.begin(now,elapsed*1000,playing&&!paused&&(mode==='practice'||race?.phase==='racing'));
     if(playing&&!paused){
       if(mode==='race'&&race){
         // Regression-only catch-up keeps the automated test moving even if the
@@ -277,19 +284,23 @@ export function initScene(api){
     body.material.color.set(now<collisionUntil?'#e98758':profile.paint);
     for(const w of wheels){if(w.front)w.pivot.rotation.y=state.steering;w.tire.rotation.x+=state.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}
     steeringWheel.rotation.z=-state.steering;driver.rotation.z=-state.steering*Math.min(1,Math.abs(state.speed)/8)*.12;head.rotation.y=!playing&&garage?Math.sin(now*.0014)*.045:0;
+    const cameraStarted=perf?.mark();
     if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
+    if(perf)perf.endStage('cameraMs',cameraStarted);
     api.stepLighting?.(Math.min(elapsed,.1));
-    renderer.render(scene,camera);
+    const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);
     // Reduce fill cost on slower devices without changing physics or input rate.
     qualityFrames++;qualityTime+=Math.min(elapsed,1);
-    if(qualityTime>=2){if(qualityFrames/qualityTime<28&&qualityRatio>.65){qualityRatio=Math.max(.65,qualityRatio-.25);renderer.setPixelRatio(qualityRatio);renderer.setSize(innerWidth,innerHeight);}qualityFrames=0;qualityTime=0;}
+    if(qualityTime>=2){if(qualityFrames/qualityTime<28&&qualityRatio>.65){const oldRatio=qualityRatio;qualityRatio=Math.max(.65,qualityRatio-.25);perf?.quality(oldRatio,qualityRatio,now);renderer.setPixelRatio(qualityRatio);renderer.setSize(innerWidth,innerHeight);}qualityFrames=0;qualityTime=0;}
     if(elapsed>0)samples.push(elapsed);if(samples.length>180)samples.shift();
+    const syncStarted=perf?.mark();
     if(now-lastSend>75){
       const status={...state,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
       send('state',{state:status});lastSend=now;
       let pre=document.getElementById('drive-state');if(!pre){pre=document.createElement('script');pre.id='drive-state';pre.type='application/json';document.body.append(pre);}pre.textContent=JSON.stringify(status);
     }
     if(now-lastMetrics>1000){const duration=samples.reduce((a,b)=>a+b,0);send('metrics',{metrics:{fps:duration>0?+(samples.length/duration).toFixed(1):0,samples:samples.length,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,viewport:[innerWidth,innerHeight]}});lastMetrics=now;}
+    if(perf){perf.endStage('stateSyncMs',syncStarted);perf.end(now);}
   }
   requestAnimationFrame(loop);
 }

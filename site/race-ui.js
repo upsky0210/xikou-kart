@@ -212,3 +212,6 @@ if(QA){
 }
 setTimeout(()=>{if(!ready)$('#loadHint').textContent='場景仍在載入，若長時間未完成請重新整理。';},25000);
 updateSettings();ghostSummary();renderBoards();setMenu();
+
+// Normal play does not fetch the perf HUD or create diagnostic DOM.
+if(new URLSearchParams(location.search).get('perf')==='1')import('./perf-ui.js?build=m1-perf1').then(({installPerfHud})=>installPerfHud(frame)).catch(console.error);
