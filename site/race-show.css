@@ -1,0 +1,78 @@
+#fly,#order,#pass,#bend,#resultScreen,#countdown{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;font-weight:900}
+#fly{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;align-items:end;justify-content:space-between;padding:5vw;background:linear-gradient(transparent 48%,#062733ed);color:white}
+#fly strong,#fly span{display:block;font-size:clamp(26px,4vw,60px)}
+#fly span{font-size:22px;color:#ffe061;margin-top:6px}
+#fly button{pointer-events:auto;cursor:pointer;padding:14px 23px;background:#ffda43;color:#103543;border-radius:14px;font-size:21px;font-weight:900;border:2px solid #103543}
+.touring :is(.race-hud,.speed-panel,.map-panel,.game-header,.area-chip,#effectsHud,#countdown,.touch-controls,#reset,.key-guide,.drive-hints,#useItem){visibility:hidden}
+#lamps{display:flex;gap:15px;background:#082434;border:3px solid #ffffffb8;border-radius:44px;padding:12px 19px;margin-bottom:12px}
+#lamps i{display:block;width:clamp(32px,4vw,57px);aspect-ratio:1;border-radius:50%;background:#465666;box-shadow:inset 0 3px 6px #0007}
+#lamps .lit{background:#ff4639;box-shadow:0 0 20px #ff463997,inset 0 3px 5px #ffb8a3}
+#countdown.go .lit{background:#39ed9e;box-shadow:0 0 20px #39ed9eaa}
+#countdown :is(small,span){font-size:19px;color:white;letter-spacing:1px;background:#0b3340;padding:6px 16px;border-radius:12px;text-shadow:none}
+#raceHud{background:#103543f5;font-weight:800}
+#raceHud :is(#lapLabel,#checkpointLabel,#raceMessage,#positionLabel,.lap-detail,#lapTime,#bestLap){font-size:16px;color:#fff;opacity:1;letter-spacing:0}
+#raceHud #positionLabel{color:#ffdf56;font-size:21px}
+#pass,#bend{position:fixed;pointer-events:none;z-index:5;color:white;border-radius:14px;padding:10px 14px;font-size:18px;background:#103543f5}
+#order{margin-top:7px;border-top:1px solid #71939f;padding-top:5px;font-size:17px;line-height:1.5}
+#order b{color:#ffdd56;font-size:17px}
+#order span{float:right;font-variant-numeric:tabular-nums}
+#order .mine{background:#ffdc55;color:#102e39;padding:0 6px;margin:0 -6px;border-radius:5px}
+#bend,#pass{left:50%;transform:translateX(-50%);font-size:24px;white-space:nowrap;top:19%;box-shadow:0 3px 12px #0003}
+#pass{top:30%;background:#ffdc55;color:#103543}
+body:has(.final-lap-banner:not([hidden])) :is(#bend,#pass){visibility:hidden}
+#resultScreen{background:#092638bf;padding:14px;justify-content:center;align-items:center}
+#resultScreen .result-dialog{width:min(1040px,96vw);max-height:94dvh;grid-template-columns:1fr 1fr;touch-action:pan-y;color:#103543}
+#resultScreen :is(.result-main,.result-board){padding:clamp(16px,2vw,32px);min-width:0}
+#resultScreen .eyebrow{display:none}
+#resultScreen .result-main h2{font-size:clamp(26px,2.5vw,39px);margin:0;color:#103543;letter-spacing:0}
+#resultScreen :is(p,span,li,button,#saveStatus,#ghostResult,.result-label){font-size:17px;line-height:1.45;letter-spacing:0;font-weight:800;opacity:1}
+#resultScreen .result-main :is(p,span){color:#234950}
+#resultScreen #resultTotal{font-size:clamp(38px,4vw,60px);line-height:1.1;color:#00685f;margin:5px 0}
+#resultScreen .result-laps{margin:12px 0}
+#resultScreen .result-laps b{font-size:19px}
+#resultScreen #raceAgain,#resultScreen #resultMenu{display:block;width:100%;padding:12px;border-radius:12px;font-size:22px;background:#ffda43;color:#102e39;margin:10px 0 0;min-height:50px;border:0}
+#resultScreen #resultMenu{background:#dcece7;font-size:19px}
+#recordBadge{display:inline-block;border-radius:9px;padding:6px 12px;background:#ffdb47;color:#103543;margin-bottom:8px;font-size:20px}
+#stats{display:flex;gap:10px;margin:12px 0}
+#stats div{flex:1;background:#dcece7;border-radius:12px;padding:10px 12px;font-size:17px}
+#stats strong{display:block;font-size:24px}
+#resultScreen .result-board{background:#103543;color:white}
+#resultScreen .result-board :is(h3,p,span,li){color:#fff;margin:6px 0}
+#resultScreen .result-board h3{font-size:23px}
+#resultScreen .result-board li{background:#194959;border:0;padding:7px}
+#resultScreen .result-board li span{margin:0;font-size:16px}
+#resultScreen .result-board li .record-date{display:none}
+#podium{margin-bottom:18px}
+.steps{display:flex;justify-content:center;align-items:end;gap:6px;text-align:center;margin-top:16px;border-bottom:4px solid #639b9a}
+.place{width:32%;font-size:18px}
+.place img{display:block;width:min(7vw,86px);height:auto;margin:auto;animation:cheer .75s ease-in-out 4 alternate}
+.place strong{display:block;margin:6px 0}
+.place b{display:block;background:#d8e4ee;color:#103543;border-radius:10px 10px 0 0;padding-top:10px;height:64px;font-size:30px}
+.p0 b{background:#ffdc55;height:90px}
+.p0 img{animation-delay:.22s}
+.p2 b{background:#ffae77;height:54px}
+#confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#confetti i{position:absolute;top:-24px;width:10px;height:18px;animation:fall 2.4s ease-in forwards}
+@keyframes cheer{to{transform:translateY(-10px) rotate(8deg)}}
+@keyframes fall{to{transform:translate(30px,105vh) rotate(750deg)}}
+@media(prefers-reduced-motion:reduce){.place img,#confetti i{animation:none}}
+@media(max-height:690px),(max-width:900px){
+ #order{font-size:16px;line-height:1.35}
+ #order b{font-size:15px}
+ #bend,#pass{font-size:19px;padding:6px 10px}
+ #resultScreen .result-laps b{font-size:16px}
+}
+@media(max-width:760px){
+ #resultScreen .result-dialog{display:flex;flex-direction:column}
+ #resultScreen .result-board,#resultScreen .result-main{flex:none}
+ .place img{width:60px}
+ #fly{flex-direction:column;justify-content:end;gap:12px;align-items:center;text-align:center}
+ #order{font-size:15px}
+ #bend,#pass{top:24%}
+ #pass{top:30%}
+}
+#resultScreen #ghostResult{font-size:17px!important;color:#00655e!important}
+@media(max-height:690px){#raceHud:has(#order:not([hidden])) .lap-detail{display:none}}
+@media(max-width:600px){#order{display:none}#raceHud .race-topline,#raceHud .lap-detail{flex-wrap:wrap}}
+@media(max-height:550px){#order{display:none}#bend{top:22%}#pass{top:36%}}
+#fly[hidden],#order[hidden],#pass[hidden],#bend[hidden],#recordBadge[hidden]{display:none!important}

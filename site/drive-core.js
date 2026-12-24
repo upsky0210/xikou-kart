@@ -73,11 +73,22 @@ export function step(s,input,dt,grid,bounds,cfg=DRIVE){
   s.speed=clamp(s.speed,-cfg.reverseSpeed,speedCap);
   const steerFactor=clamp(Math.abs(s.speed)/cfg.maxSpeed,0,1),maxSteer=cfg.steeringLow+(cfg.steeringHigh-cfg.steeringLow)*steerFactor*steerFactor;
   const direction=(input.left?1:0)-(input.right?1:0);
-  const steerRate=direction===0?cfg.steeringReturnRate:direction*s.steering<0?cfg.counterSteeringRate:cfg.steeringRate;
-  s.steering=toward(s.steering,direction*maxSteer*(s.drifting?cfg.driftSteeringMultiplier:1),steerRate*dt);
+  // Clear residual steering faster on release or correction, without
+  // speeding up turn-in or changing a route driver's control loop.
+  const manual=input.manual && s.speed>0 && !s.drifting;
+  const returning=direction===0;
+  const correcting=direction*s.steering<0;
+  const steerRate=returning?cfg.steeringReturnRate*(manual?2:1):
+    correcting?cfg.counterSteeringRate*(manual?2.5:1):cfg.steeringRate;
+  const targetSteer=direction*maxSteer*(s.drifting?cfg.driftSteeringMultiplier:1);
+  // Use the normal turn-in rate for any time left after crossing center.
+  if(manual&&correcting&&Math.abs(s.steering)<steerRate*dt){
+    s.steering=toward(0,targetSteer,cfg.steeringRate*(dt-Math.abs(s.steering)/steerRate));
+  }else s.steering=toward(s.steering,targetSteer,steerRate*dt);
   if(direction&&!s.drifting&&s.speed>cfg.turnSpeed)s.speed=toward(s.speed,cfg.turnSpeed,cfg.turnDeceleration*dt);
   const yawLimit=cfg.yawRateLow+(cfg.yawRateHigh-cfg.yawRateLow)*steerFactor;
   s.yaw+=clamp(s.speed/cfg.wheelbase*Math.tan(s.steering),-yawLimit,yawLimit)*dt;
+  if(manual&&returning&&input.assistYaw)s.yaw+=input.assistYaw*dt;
   const travelYaw=s.yaw-(s.drifting?s.driftSide*cfg.driftSlipAngle:0);
   s.x+=Math.sin(travelYaw)*s.speed*dt;s.z+=Math.cos(travelYaw)*s.speed*dt;
   let collision=false,maxImpact=0;

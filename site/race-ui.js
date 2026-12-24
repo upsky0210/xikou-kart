@@ -1,3 +1,5 @@
+import {installRaceShow} from './race-show-ui.js?build=m43';
+import {installPit} from './pit.js?build=m4';
 import {FINAL_LAP,ROCKET} from './race-features-config.js?build=20261102-features1';
 import {ItemHud} from './item-hud.js?build=20261102-features1';
 import {ITEMS,itemIds} from './item-catalog.js?build=20261102-features1';
@@ -48,7 +50,9 @@ const inMenu=()=>!started||paused||helpOpen||boardOpen||finished;
 function flush(){inputs.clear();for(const b of document.querySelectorAll('[data-action]'))b.classList.remove('pressed');send('clear');}
 function syncInput(){if(!inMenu())send('input',{input:inputs.value()});}
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('on'),2400);}
+const show=installRaceShow(send,gates,ACTIVE_ROUTE);
 function setMenu(){
+  if(inMenu())show.hide();
   if(inMenu())for(const el of [finalBanner,wrongBanner,directionArrow])el.hidden=true;
   if(inMenu()){speedFeedback.stop();sound.updateDrive({});itemHud.stop();}
   document.body.classList.toggle('in-menu',inMenu());document.body.classList.toggle('in-race',started&&activeMode==='race');document.body.classList.toggle('finished',finished);
@@ -66,14 +70,16 @@ function start(mode=selectedMode,qaSpeed=7.6){
   itemHud.lastEvent=0;flush();send('start',{mode,items:ITEMS_ENABLED,difficulty:selectedDifficulty,duel:activeDuel,name,racer:selectedRacer,qa:QA&&mode==='race',qaSpeed,ghost:getPersonalGhost(name),ghostVisible:ghostEnabled});setMenu();
   if(QA)$('#qaStatus').textContent=mode==='race'?'自動驗證進行中，測試成績獨立儲存':'自由試駕';
 }
-function menu(){flush();send('menu');started=false;paused=false;finished=false;helpOpen=false;boardOpen=false;lastState=null;$('#countdown').hidden=true;setMenu();renderBoards();}
+function menu(){flush();send('menu');send('garage');started=false;paused=false;finished=false;helpOpen=false;boardOpen=false;lastState=null;$('#countdown').hidden=true;setMenu();renderBoards();}
 function setMode(mode){
+  const choice=new URL(location.href);choice.searchParams.set('mode',mode);history.replaceState(null,'',choice);
   if((mode==='items')!==ITEMS_ENABLED){const u=new URL(location.href);if(mode==='items')u.searchParams.set('items','1');else u.searchParams.delete('items');u.searchParams.set('mode',mode);location.href=u.href;return;}
   $('#itemMenuNote').textContent=`經過發光文具盒領取，E／點圖示使用。粉筆${ITEM_COUNT===8?'、紙飛機':''}向前；水彩、膠水往後。每車一格，成績獨立保存。`;
   $('#itemSetRow').hidden=!ITEMS_ENABLED;$('#itemMenuNote').hidden=!ITEMS_ENABLED;$('#itemPractice').hidden=!ITEMS_ENABLED;
 
   $('#raceOptions').hidden=false;$('#lapSelect').parentElement.hidden=mode==='practice';selectedMode=mode;$('#difficultyRow').hidden=!['duel','items'].includes(mode);document.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===mode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
-  $('.name-field').hidden=mode==='practice';$('#modeDescription').textContent=mode!=='practice'?`${mode==='items'?`校園 ${ITEM_COUNT} 種道具攻防，與三台 AI 競賽！`:mode==='duel'?'與三台電腦車手同場起跑！':''}沿${ACTIVE_ROUTE.short}跑完 ${LAPS} 圈。依序通過光門，挑戰你的個人紀錄。`:['courtyard','grand'].includes(ROUTE_ID)?'從操場開進原校園穿堂、走廊與中庭。走廊與坡道不限速，R 回到鄰近安全路面。':'自由探索操場、北側與東側通道。熟悉油門、煞車與每個轉彎。';
+  $('.name-field').hidden=mode==='practice';
+  $('#modeDescription').textContent=({duel:'和 3 位電腦車手比賽',items:'撿文具盒，用道具超越對手',race:'單人計時，挑戰自己的紀錄',practice:'自由探索校園，不計時'})[mode];
   if(ready)$('#start').innerHTML=mode!=='practice'?`開始 ${LAPS} 圈${mode==='items'?'道具競賽':mode==='duel'?'四車競賽':'計時賽'} <span>→</span>`:'開始自由試駕 <span>→</span>';
 }
 function renderList(element,rows,currentId=''){
@@ -91,8 +97,18 @@ function renderBoards(){const edition=ITEMS_ENABLED?'current':$('#boardEdition')
 function getPersonalGhost(name=cleanName($('#playerName').value)){if(ITEMS_ENABLED)return null;return ghostMemory.get(name)||readGhost(storage,name,QA);}
 function ghostSummary(){if(ITEMS_ENABLED){$('#ghostSummary').textContent='道具賽紀錄獨立保存 · 計時挑戰保留原本幽靈';return;}const ghost=getPersonalGhost();$('#ghostSummary').textContent=ghost?`你的最佳 ${formatTime(ghost.totalMs/1000)} · 下一場挑戰幽靈車`:'完成本賽道與圈數的第一場，建立個人最佳幽靈車。';}
 function updateSettings(){sound.setMuted(muted);$('#mute').textContent=muted?'🔇':'🔊';$('#mute').setAttribute('aria-label',muted?'開啟音效':'靜音');$('#muteSetting').checked=muted;$('#ghostSetting').checked=ghostEnabled;}
-function finish(record,race,recording,competition){
+function finish(record,race,recording,competition,awards){
   if(savedIds.has(record.id))return;savedIds.add(record.id);result=record;finished=true;paused=false;flush();
+  const personalKey=boardKey+'.personal.'+encodeURIComponent(record.name);
+  const times=board.rows.filter(row=>row.name===record.name).map(row=>row.totalMs);
+  const oldGhost=getPersonalGhost(record.name);
+  if(oldGhost)times.push(oldGhost.totalMs);
+  try{
+    const previousMs=Number(storage?.getItem(personalKey));
+    if(previousMs>0)times.push(previousMs);
+    storage?.setItem(personalKey,String(Math.min(record.totalMs,...times)));
+  }catch{}
+  show.finish(awards,competition,times.length>0&&record.totalMs<Math.min(...times));
   const saved=saveResult(storage,record,board.rows,boardKey);board={rows:saved.rows,available:saved.saved};
   $('#resultName').textContent=`${record.name} · ${RULES_LABEL}`;
   $('.result-main h2').textContent=competition?`第 ${competition.position} 名！${competition.position===1?'獲勝！':'再挑戰一次！'}`:`${race.totalLaps} 圈，完成！`;
@@ -134,13 +150,19 @@ $('.layout-label').lastChild.textContent=ROUTE_ID==='grand'?'全校大巡迴':['
 if(['courtyard','grand'].includes(ROUTE_ID)){$('[data-spawn=north]').textContent='走廊試駕';$('[data-spawn=east]').textContent='中庭試駕';$('.start-note span').textContent=ROUTE_ID==='grand'?'全校外圈＋完整操場＋走廊中庭 · 大巡迴':'原校園走廊＋中庭＋操場 · 一圈／兩圈';}
 for(const id of ['trackSelect','lapSelect'])$('#'+id).onchange=()=>{const u=new URL(location.href);u.searchParams.set('track',$('#trackSelect').value);u.searchParams.set('laps',$('#lapSelect').value);location.href=u.href;};
 if(ITEMS_ENABLED){const guide=document.createElement('div');guide.className='item-guide';for(const id of itemIds(ITEM_COUNT)){const p=document.createElement('p');p.textContent=`${ITEMS[id].name}：${ITEMS[id].note}`;guide.append(p);}$('#helpScreen .dialog').append(guide);}
-$('#itemSetSelect').value=String(ITEM_COUNT);$('#itemSetSelect').onchange=()=>{const u=new URL(location.href);u.searchParams.set('itemset',$('#itemSetSelect').value);location.href=u.href;};$('#itemPractice').onclick=()=>start('practice');if(ITEMS_ENABLED){$('.board-edition').hidden=true;$('#ghostSetting').disabled=true;}
+$('#itemSetSelect').value=String(ITEM_COUNT);$('#itemSetSelect').onchange=()=>{const u=new URL(location.href);u.searchParams.set('itemset',$('#itemSetSelect').value);location.href=u.href;};$('#itemPractice').disabled=!ready;$('#itemPractice').onclick=()=>start('practice');if(ITEMS_ENABLED){$('.board-edition').hidden=true;$('#ghostSetting').disabled=true;}
 $('.board-dialog>p').textContent=`${ACTIVE_ROUTE.short} · ${LAPS} 圈 · ${ITEMS_ENABLED?'道具賽依名次、時間排序':'依總時間排序'}`;
 try{$('#playerName').value=QA?'驗證車手':storage?.getItem('xikou-kart.playerName')||'';}catch{}
 function chooseRacer(id,preview=true){selectedRacer=getRacer(id).id;const r=getRacer(id);for(const button of document.querySelectorAll('[data-racer]'))button.setAttribute('aria-pressed',String(button.dataset.racer===r.id));$('#racerName').textContent=`${r.nickname} · ${r.name}`;$('#racerNote').textContent='高精細車手 · '+r.note;try{storage?.setItem('xikou-kart.racer',r.id);}catch{}if(ready)send('racer',{id:r.id,preview});}
 for(const r of RACERS){const b=document.createElement('button');b.type='button';b.className='racer-choice';b.dataset.racer=r.id;b.setAttribute('aria-label',`${r.name} ${r.nickname}`);b.innerHTML=racerPortrait(r)+`<span>${r.name}</span>`;b.onclick=()=>chooseRacer(r.id);$('#racerGrid').append(b);}chooseRacer(selectedRacer,false);
 $('#playerName').addEventListener('input',()=>{ghostSummary();try{if(!QA)storage?.setItem('xikou-kart.playerName',cleanName($('#playerName').value));}catch{}});
 $('#mute').onclick=()=>{muted=!muted;sound.unlock();updateSettings();try{storage?.setItem('xikou-kart.muted',muted?'1':'0');}catch{}};
+const laneSetting=$('#laneAssist');
+try{laneSetting.checked=storage?.getItem('xikou-kart.laneAssist')!=='0';}catch{}
+laneSetting.onchange=()=>{
+  send('laneAssist',{enabled:laneSetting.checked});
+  try{storage?.setItem('xikou-kart.laneAssist',laneSetting.checked?'1':'0');}catch{}
+};
 const qualitySetting=$('#qualitySetting');
 try{
   const saved=storage?.getItem('xikou-kart.quality');
@@ -164,6 +186,9 @@ $('#openBoard').onclick=()=>{const stored=readLeaderboard(storage,boardKey);boar
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.querySelectorAll('[data-spawn]').forEach(b=>b.onclick=()=>{if(activeMode!=='practice')return;flush();send('spawn',{id:b.dataset.spawn});document.querySelectorAll('[data-spawn]').forEach(el=>el.classList.toggle('active',el===b));toast(['courtyard','grand'].includes(ROUTE_ID)?`${b.textContent} · R 回到鄰近安全路面`:b.dataset.spawn==='field'?'操場環線 · R 回到鄰近賽道':`${b.dataset.spawn==='north'?'北側':'東側'}探索 · v221 開放戶外配置`);});
 addEventListener('keydown',e=>{
+  if(!$('#fly').hidden&&['Space','Enter'].includes(e.code)){e.preventDefault();send('skipIntro');return;}
+  if(document.querySelector('dialog[open]')||e.target.tagName==='SELECT'||(helpOpen&&e.code!=='Escape'))return;
+  if(helpOpen&&e.code==='Escape'){$('#closeHelp').click();return;}
   if(e.target.closest('#dayNightToggle,#useItem')&&['Space','Enter'].includes(e.code))return;
   if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){if(e.code==='Enter'){e.preventDefault();start();}return;}
   if(inMenu()&&e.target.closest('button')&&['Space','Enter'].includes(e.code))return;
@@ -186,8 +211,9 @@ addEventListener('message',e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.source!=='kart-drive')return;const data=e.data;
   if(data.type==='ready'){
     send('quality',{mode:qualitySetting.value});
+    send('laneAssist',{enabled:laneSetting.checked});
     send('lightingQuery');
-    ready=true;chooseRacer(selectedRacer,true);$('#start').disabled=false;setMode(selectedMode);$('#loadHint').textContent='WASD／方向鍵駕駛 · 平板可同時按油門與轉向';document.body.dataset.ready='true';
+    ready=true;$('#itemPractice').disabled=false;chooseRacer(selectedRacer,true);$('#start').disabled=false;setMode(selectedMode);$('#loadHint').textContent='WASD／方向鍵駕駛 · 平板可同時按油門與轉向';document.body.dataset.ready='true';
     const pre=document.createElement('script');pre.id='game-report';pre.type='application/json';pre.textContent=JSON.stringify(data);document.body.append(pre);
     if(QA)$('#qaRun').disabled=false;
   }
@@ -196,7 +222,7 @@ addEventListener('message',e=>{
   if(data.type==='pause'){paused=data.paused;flush();setMenu();}
   if(data.type==='menu')menuStateOnly();
   if(data.type==='reset'&&!data.initial){const spawn=['courtyard','grand'].includes(ROUTE_ID)?({'北側通道':'走廊','東側通道':'中庭'}[data.spawn]||data.spawn):data.spawn;toast(activeMode==='race'?'已回到檢查點，計時繼續':`已重置 · ${spawn}`);}
-  if(data.type==='finished')finish(data.result,data.race,data.recording,data.competition);
+  if(data.type==='finished')finish(data.result,data.race,data.recording,data.competition,data.awards);
   if(data.type==='state'){
     const s=lastState=data.state;itemHud.update(s);speedFeedback.update(s);sound.updateDrive(s);$('#positionLabel').hidden=!s.competition;$('#positionLabel').textContent=s.competition?`第 ${s.competition.position}／${s.competition.total} 名`:'';activeMode=s.mode||activeMode;
     $('#effectsHud').hidden=!s.playing||finished;const charge=Math.round((s.driftCharge||0)*100),boost=s.boostRemaining>0||(s.itemEffects?.milk??0)>0;
@@ -209,7 +235,7 @@ addEventListener('message',e=>{
     $('#driveStatus').textContent=s.paused?'已暫停':s.race?.phase==='countdown'?'準備起跑':s.race?.phase==='finished'?'完賽':!s.playing?'準備出發':activeMode==='race'?activeDuel?(ITEMS_ENABLED?'道具競賽':'四車競賽'):`${LAPS} 圈計時挑戰`:s.speed<-.15?'倒車中':'自由試駕';
     $('#collisionHint').textContent=s.collisionPulse>0?'碰撞減速 · 可倒車脫離':activeMode==='race'?(ROUTE_ID==='campus'&&s.x<-29?'西側窄道 · 請減速':'依序通過光門'):'自由試駕 · 尚未計時';
     $('#area').textContent=ROUTE_ID==='grand'?ACTIVE_ROUTE.short:['courtyard','grand'].includes(ROUTE_ID)?(s.groundHeight>.9?'原校園走廊':s.groundHeight>.05?'坡道':s.z*18+700<1100?'中庭':ACTIVE_ROUTE.short):activeMode==='race'?ACTIVE_ROUTE.short:{field:'操場環線',north:'北側開放通道',east:'東側開放通道'}[s.spawn];$('#mapLabel').textContent=activeMode==='race'?'下一光門':s.spawn==='field'?'操場':'校園探索';
-    drawMap(s,s.race&&s.race.phase!=='finished'?gates[s.race.nextGate]:null);drawRace(s.race);
+    drawMap(s,s.race&&s.race.phase!=='finished'?gates[s.race.nextGate]:null);drawRace(s.race);if(!inMenu())show.update(s);
     let pre=$('#game-state');if(!pre){pre=document.createElement('script');pre.id='game-state';pre.type='application/json';document.body.append(pre);}pre.textContent=JSON.stringify(s);
   }
   if(data.type==='metrics'){
@@ -221,6 +247,8 @@ if(QA){
   const banner=document.createElement('div');banner.className='qa-banner';const label=document.createElement('b');label.textContent='自動驗證模式';const run=document.createElement('button');run.id='qaRun';run.disabled=true;run.textContent=`執行 ${LAPS} 圈自動驗證`;run.onclick=()=>start('race');const slow=document.createElement('button');slow.textContent='慢速追逐驗證';slow.onclick=()=>start('race',6.1);const status=document.createElement('span');status.id='qaStatus';status.textContent='使用獨立測試排行榜';banner.append(label,run,slow,status);for(const reverse of [true,false]){const b=document.createElement('button');b.id=reverse?'qaReverse':'qaCorrect';b.textContent=reverse?'測試逆走':'回正方向';b.onclick=()=>send('directionTest',{reverse});banner.append(b);}if(ITEMS_ENABLED){const tools=document.createElement('div');tools.className='qa-item-tools';const select=document.createElement('select');select.id='qaItemChoice';for(const id of itemIds(ITEM_COUNT)){const o=document.createElement('option');o.value=id;o.textContent=ITEMS[id].name;select.append(o);}const give=document.createElement('button');give.id='qaGiveItem';give.textContent='領取測試道具';give.onclick=()=>send('itemTest',{action:'give',item:select.value});const water=document.createElement('button');water.id='qaWaterHit';water.textContent='測試水彩命中';water.onclick=()=>send('itemTest',{action:'water'});tools.append(select,give,water);banner.append(tools);}document.body.append(banner);
 }
 setTimeout(()=>{if(!ready)$('#loadHint').textContent='場景仍在載入，若長時間未完成請重新整理。';},25000);
+installPit({storage,QA});
+setMode(selectedMode);
 updateSettings();ghostSummary();renderBoards();setMenu();
 
 // Normal play does not fetch the perf HUD or create diagnostic DOM.

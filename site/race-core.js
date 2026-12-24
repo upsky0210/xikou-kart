@@ -19,7 +19,7 @@ export function crossedGate(from,to,gate,forward=true){
 export class RaceSession {
   constructor({laps=2,gates=makeGates(),name='訪客',id=''}={}){
     this.totalLaps=Math.max(1,Math.min(9,Math.floor(laps)));this.gates=gates;this.name=cleanName(name);this.id=id;
-    this.phase='idle';this.countdown=3;this.elapsed=0;this.lapStart=0;this.lapTimes=[];this.expected=0;this.message='';this.messageUntil=0;this.invalidLaps=0;this.resets=0;
+    this.splits=[];this.phase='idle';this.countdown=3;this.elapsed=0;this.lapStart=0;this.lapTimes=[];this.expected=0;this.message='';this.messageUntil=0;this.invalidLaps=0;this.resets=0;
   }
   begin(){this.phase='countdown';return this;}
   advance(seconds){
@@ -41,18 +41,18 @@ export class RaceSession {
       if(fraction===null){if((gate.id===0||gate.id===this.expected)&&crossedGate(from,to,gate,false)!==null)this.say('方向反了，請依路面箭頭前進');continue;}
       const time=fromTime+(toTime-fromTime)*fraction;
       if(gate.id===0){
-        if(this.expected===0){this.expected=1;this.say('起跑通過 · 前往下一個光門',1.8);}
+        if(this.expected===0){this.splits.push(time);this.expected=1;this.say('起跑通過 · 前往下一個光門',1.8);}
         else if(this.expected===this.gates.length){
           const lap=time-this.lapStart;
           if(lap<=0)return false;
-          this.lapTimes.push(lap);
+          this.splits.push(time);this.lapTimes.push(lap);
           if(this.lapTimes.length===this.totalLaps){this.phase='finished';this.elapsed=time;this.expected=this.gates.length;this.say('完成比賽！',Infinity);return true;}
           this.lapStart=time;this.expected=1;
           this.say(`第 ${this.lapTimes.length+1} 圈 · 再跑一圈！`,3);
         }else{
-          this.invalidLaps++;this.expected=1;this.lapStart=time;this.say('漏了檢查點，這圈不計，請重新跑本圈',4);
+          this.splits.length=this.lapTimes.length*this.gates.length;this.splits.push(time);this.invalidLaps++;this.expected=1;this.lapStart=time;this.say('漏了檢查點，這圈不計，請重新跑本圈',4);
         }
-      }else if(gate.id===this.expected){this.expected++;this.say(this.expected===this.gates.length?'檢查點完成 · 回到終點線！':`檢查點 ${gate.id+1} 通過`,1.6);}
+      }else if(gate.id===this.expected){this.splits.push(time);this.expected++;this.say(this.expected===this.gates.length?'檢查點完成 · 回到終點線！':`檢查點 ${gate.id+1} 通過`,1.6);}
       else if(gate.id>this.expected)this.say(`還沒通過第 ${this.expected+1} 個檢查點`,2.5);
     }
     return false;

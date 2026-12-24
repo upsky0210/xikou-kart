@@ -1,3 +1,5 @@
+import {createLaneAssist} from './lane-assist.js?build=assist1';
+import {standings,flyover} from './race-show.js?build=m43';
 import {cameraCandidates,qualityRatio as ratioFor} from './render-budget.js?build=m3';
 import {groundTilt,playerDirectionInput,TrackRecovery} from './recovery-core.js?build=recovery1';
 import {SPEED_PRESENTATION as SPEED_VIEW,M2} from './speed-feedback-config.js?build=m1-perf1';
@@ -51,6 +53,15 @@ export async function initScene(api){
 
   function box(parent,w,h,d,x,y,z,color){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}));mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
   const route=ACTIVE_ROUTE;
+  const laneAssist=createLaneAssist(route);
+  let assistEnabled=true;
+  function raceInput(s){
+    const keys=playerDirectionInput(s,input());
+    if(assistEnabled&&race.phase==='racing'){
+      keys.assistYaw=laneAssist.update(s,keys,race.expected,cfg.fixedStep);
+    }
+    return keys;
+  }
   const positions=[],indices=[];
   for(let i=0;i<route.points.length;i++){
     const prev=route.points[i?i-1:route.points.length-2],next=route.points[(i+1)%(route.points.length-1)],len=Math.hypot(next[0]-prev[0],next[1]-prev[1]);
@@ -93,6 +104,8 @@ export async function initScene(api){
   let difficulty='normal',duel=false,opponents=[],rivalModels=[];
   const trackRecovery=new TrackRecovery(),directionMonitor=new DirectionMonitor(),rocketStart=new RocketStart();
   let mode='practice',race=null,finishSent=false,qaDriver=null,sessionName='訪客';
+  let intro=0,peak=0,drifts=0,wasDrifting=false;
+  const order=()=>standings(race,state,profile.id,opponents,rivalModels);
   let recorder=null,bestGhost=null,showGhost=true,previewOrbit=false,garage=false,garageStart=0;
   const gates=makeGates(),gateMarkers=gates.map(g=>{
     const mesh=new T.Group(),material=new T.MeshBasicMaterial({color:'#8ae4c4',transparent:true,opacity:.14,side:T.DoubleSide,depthWrite:false});
@@ -126,8 +139,8 @@ export async function initScene(api){
   const sparkCount=24,spark=new T.InstancedMesh(new T.SphereGeometry(.05,4,3),new T.MeshBasicMaterial({color:'#ffe19a'}),sparkCount),sparkDummy=new T.Object3D();scene.add(spark);spark.visible=false;
   const sparkHistory=[];let lastSpark=0;
 
-  function input(){return Object.fromEntries(['throttle','brake','left','right','handbrake'].map(k=>[k,!!local.value()[k]||!!remote[k]]));}
-  function clearInputs(){local.clear();remote={};simulation.clear();cancelDrift(state);}
+  function input(){return {manual:true,...Object.fromEntries(['throttle','brake','left','right','handbrake'].map(k=>[k,!!local.value()[k]||!!remote[k]]))};}
+  function clearInputs(){laneAssist.reset();local.clear();remote={};simulation.clear();cancelDrift(state);}
   const trackSafe=[];
   for(let i=0;i<120;i++){
     const p=pointAt(route.points,i/120),q=pointAt(route.points,i/120+.001),[x,z]=world(p);
@@ -174,6 +187,8 @@ export async function initScene(api){
       itemRace=new ItemRace({actors:[{id:'player',state,cfg,race,straight},...opponents.map((o,i)=>({id:`rival-${i}`,state:o.state,cfg:o.simulation.cfg,race:o.race,ai:true,straight}))],boxes:supplies,heightAt,clearLine:clearItemLine,count:ITEM_COUNT,seed:Date.now(),autoPlayer:!!qaDriver});
       itemWorld?.attach(itemRace);
     }
+    peak=drifts=0;wasDrifting=false;
+    intro=mode==='race'&&!qa&&!reducedMotion.matches?4:0;
     playing=true;cameraSnap=true;setPause(false);send('started',{mode});
   }
   addEventListener('keydown',e=>{
@@ -190,6 +205,8 @@ export async function initScene(api){
   addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==location.origin||e.data?.source!=='kart-controls')return;
     const m=e.data;
+    if(m.type==='laneAssist'){assistEnabled=m.enabled===true;laneAssist.reset();}
+    if(m.type==='skipIntro'){intro=0;cameraSnap=true;}
     if(m.type==='quality')applyQuality(m.mode);
     if(m.type==='input')remote=playing&&!paused&&race?.phase!=='finished'?m.input:{};
     if(m.type==='racer'&&!playing)selectRacer(m.id,m.preview!==false);
@@ -204,7 +221,7 @@ export async function initScene(api){
     if(m.type==='spawn'&&mode==='practice')setSpawn(m.id);
     if(m.type==='clear')clearInputs();
     if(m.type==='restart')startSession(mode,sessionName,!!m.qa,bestGhost,7.6,duel);
-    if(m.type==='menu'){itemRace?.stop();itemWorld?.attach(null);playing=false;paused=false;opponents=[];for(const model of rivalModels)model.car.visible=false;state.speed=0;state.steering=0;race=null;qaDriver=null;recorder=null;bestGhost=null;clearInputs();send('menu');}
+    if(m.type==='menu'){intro=0;itemRace?.stop();itemWorld?.attach(null);playing=false;paused=false;opponents=[];for(const model of rivalModels)model.car.visible=false;state.speed=0;state.steering=0;race=null;qaDriver=null;recorder=null;bestGhost=null;clearInputs();send('menu');}
     if(m.type==='ghostVisibility')showGhost=!!m.visible;
     if(m.type==='preview'){previewOrbit=!!m.active;garage=false;}
     if(m.type==='garage'){garage=true;garageStart=performance.now();previewOrbit=false;}
@@ -238,12 +255,14 @@ export async function initScene(api){
     const y=heightAt(state.x,state.z),covered=elevated&&(f1.ceilRects||[]).some(r=>state.x>=r.x1-.6&&state.x<=r.x2+.6&&state.z>=r.z1-.6&&state.z<=r.z2+.6);
     const fx=Math.sin(state.yaw),fz=Math.cos(state.yaw),view=raceView(state,covered,reducedMotion.matches),distance=view.distance;
     insideCorridor=covered;
-    turnLead=cameraSnap?view.lead:turnLead+(view.lead-turnLead)*(1-Math.exp(-M2.turnResponse*dt));
+    const unwinding=Math.abs(turnLead)>.005&&(Math.abs(view.lead)<Math.abs(turnLead)||view.lead*turnLead<0);
+    const response=unwinding?18:M2.turnResponse;
+    turnLead=cameraSnap?view.lead:turnLead+(view.lead-turnLead)*(1-Math.exp(-response*dt));
     if(covered)turnLead=Math.max(-M2.coveredLead,Math.min(M2.coveredLead,turnLead));
     const fov=view.fov;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*SPEED_VIEW.camera.fovResponse);camera.updateProjectionMatrix();}
     target.set(state.x,y+SPEED_VIEW.camera.targetHeight,state.z);
     desired.set(state.x-fx*distance,y+view.height,state.z-fz*distance);constrainCamera(desired);
-    if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else camera.position.lerp(desired,1-Math.exp(-DRIVE.cameraSmoothing*dt));
+    if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else camera.position.lerp(desired,1-Math.exp(-(unwinding?12:DRIVE.cameraSmoothing)*dt));
     constrainCamera(camera.position);
     const ahead=covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead;
     camera.lookAt(state.x+fx*ahead+fz*turnLead,y+SPEED_VIEW.camera.lookHeight,state.z+fz*ahead-fx*turnLead);
@@ -259,7 +278,10 @@ export async function initScene(api){
     const outcome=rocketStart.update(!qaDriver&&input().throttle,race.phase==='countdown'?-race.countdown:race.elapsed);
     if(outcome!=='pending'&&!state.rocketOutcome){state.rocketOutcome=outcome;state.rocketRemaining=outcome==='boost'?ROCKET.boostSeconds:outcome==='burn'?ROCKET.burnSeconds:0;}
     if(previousPhase==='countdown'&&race.phase==='racing')recorder?.record(0,state,false,true);
-    simulation.advance(span.driveSeconds,qaDriver&&race.phase==='racing'?qaDriver:s=>playerDirectionInput(s,input()),(from,to,a,b)=>{
+    simulation.advance(span.driveSeconds,qaDriver&&race.phase==='racing'?qaDriver:raceInput,(from,to,a,b)=>{
+      peak=Math.max(peak,state.speed);
+      if(state.drifting&&!wasDrifting)drifts++;
+      wasDrifting=state.drifting;
       const finished=race.observeMove(from,to,span.fromTime+(span.toTime-span.fromTime)*a,span.fromTime+(span.toTime-span.fromTime)*b);
       recorder?.record(finished?race.elapsed:span.fromTime+(span.toTime-span.fromTime)*b,state,false,finished);
       if(finished){state.speed=0;clearInputs();return false;}
@@ -285,9 +307,10 @@ export async function initScene(api){
       if(mode==='race'&&race){
         // Regression-only catch-up keeps the automated test moving even if the
         // embedded test tab is throttled. Normal player input retains M1's cap.
-        if(qaDriver){let remaining=Math.min(elapsed,5);while(remaining>1e-8&&race.phase!=='finished'){const chunk=Math.min(remaining,DRIVE.maxFrameTime);advanceRace(chunk);remaining-=chunk;}}
+        if(intro>0){intro=Math.max(0,intro-Math.max(0,elapsed));}
+        else if(qaDriver){let remaining=Math.min(elapsed,5);while(remaining>1e-8&&race.phase!=='finished'){const chunk=Math.min(remaining,DRIVE.maxFrameTime);advanceRace(chunk);remaining-=chunk;}}
         else advanceRace(elapsed);
-        if(race.phase==='finished'&&!finishSent){finishSent=true;const result=race.result();if(itemRace){result.position=fleetPosition(race,state,opponents);result.itemStats={...itemRace.actor('player').stats};itemRace.stop();}send('finished',{result,race:race.snapshot(),recording:recorder?.finish(result,state),qa:!!qaDriver,competition:opponents.length?{position:fleetPosition(race,state,opponents),total:opponents.length+1}:null});}
+        if(race.phase==='finished'&&!finishSent){finishSent=true;const result=race.result();if(itemRace){result.position=fleetPosition(race,state,opponents);result.itemStats={...itemRace.actor('player').stats};itemRace.stop();}send('finished',{result,awards:{peak,drifts,order:order()},race:race.snapshot(),recording:recorder?.finish(result,state),qa:!!qaDriver,competition:opponents.length?{position:fleetPosition(race,state,opponents),total:opponents.length+1}:null});}
       }else if(itemRace){let remaining=Math.min(elapsed,DRIVE.maxFrameTime);while(remaining>1e-8){const dt=Math.min(1/60,remaining);simulation.advance(dt,input());itemRace.update(dt);remaining-=dt;}}else simulation.advance(elapsed,input());
       if(state.collisionPulse>0)collisionUntil=now+220;
       if(state.distance-safeDistance>DRIVE.resetDistance&&!state.collisionPulse&&!contacts(state,grid,cfg).length){safe={x:state.x,z:state.z,yaw:state.yaw};safeDistance=state.distance;}
@@ -310,12 +333,12 @@ export async function initScene(api){
     for(const w of wheels){if(w.front)w.pivot.rotation.y=state.steering;w.tire.rotation.x+=state.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}
     steeringWheel.rotation.z=-state.steering;driver.rotation.z=-state.steering*Math.min(1,Math.abs(state.speed)/8)*.12;head.rotation.y=!playing&&garage?Math.sin(now*.0014)*.045:0;
     const cameraStarted=perf?.mark();
-    if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
+    if(playing&&intro>0)flyover(camera,gates,intro);else if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
     if(perf)perf.endStage('cameraMs',cameraStarted);
     api.stepLighting?.(Math.min(elapsed,.1));
     const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);
     // Reduce fill cost on slower devices without changing physics or input rate.
-    if(qualityMode==='auto'&&playing&&!paused&&!document.hidden&&elapsed>0&&elapsed<1){
+    if(qualityMode==='auto'&&!intro&&playing&&!paused&&!document.hidden&&elapsed>0&&elapsed<1){
       qualityFrames++;qualityTime+=elapsed;
       if(qualityTime>=2){
         if(qualityFrames/qualityTime<28&&qualityRatio>.65){
@@ -330,7 +353,7 @@ export async function initScene(api){
     if(elapsed>0)samples.push(elapsed);if(samples.length>180)samples.shift();
     const syncStarted=perf?.mark();
     if(now-lastSend>75){
-      const status={...state,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
+      const status={...state,intro,order:opponents.length&&race?order():null,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
       send('state',{state:status});lastSend=now;
       let pre=document.getElementById('drive-state');if(!pre){pre=document.createElement('script');pre.id='drive-state';pre.type='application/json';document.body.append(pre);}pre.textContent=JSON.stringify(status);
     }

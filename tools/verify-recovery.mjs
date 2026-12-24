@@ -29,3 +29,53 @@ for(const fall of [true,false]){
   assert.equal(recovery.pending,0);assert.equal(recovery.stalled,0);
 }
 console.log('PASS pause freezes fall and stall timers; session exit clears both');
+
+function cornerExit(manual,side,counter,speed){
+  const car=createState({x:0,z:0,yaw:0});
+  car.speed=speed;
+  const drive=direction=>step(car,{manual,throttle:true,left:direction>0,right:direction<0},DRIVE.fixedStep,grid,null,DRIVE);
+  for(let i=0;i<48;i++)drive(side);
+  const start=car.yaw;
+  let frames=0;
+  while(car.steering*side>0&&frames<120){drive(counter?-side:0);frames++;}
+  assert.ok(frames<120);
+  return {frames,yaw:Math.abs(car.yaw-start),start};
+}
+for(const speed of [5,8,11])for(const side of [-1,1])for(const counter of [false,true]){
+  const old=cornerExit(false,side,counter,speed),current=cornerExit(true,side,counter,speed);
+  assert.equal(current.start,old.start);
+  assert.ok(current.frames<old.frames && current.yaw<old.yaw);
+  if(speed===11&&side===1)console.log(counter?'counter':'release',old,current);
+}
+console.log('PASS manual left/right release and correction with unchanged turn-in');
+
+const {createLaneAssist}=await import('../site/lane-assist.js');
+const straight={id:'test',width:2,points:[[1100,700],[1100,1060]],checkpoints:[0,1]};
+const dt=DRIVE.fixedStep;
+function deviation(side,enabled){
+  const assist=createLaneAssist(straight);
+  const car=createState({x:0,z:1,yaw:side*.12});
+  car.speed=8;
+  if(enabled)assist.update(car,{left:side>0,right:side<0},1,dt);
+  for(let i=0;i<66;i++){
+    const assistYaw=enabled?assist.update(car,{},1,dt):0;
+    assert.ok(Math.abs(assistYaw)<=.24);
+    step(car,{manual:true,assistYaw},dt,grid,null,DRIVE);
+  }
+  assert.equal(assist.update(car,{},1,dt),0);
+  return Math.abs(car.x);
+}
+for(const side of [-1,1]){
+  const before=deviation(side,false),after=deviation(side,true);
+  assert.ok(after<before*.8);
+  console.log('PASS 2m lane exit deviation (m)',before,after);
+}
+for(const [change,keys] of [[{speed:-3},{}],[{drifting:true},{}],[{collisionPulse:.2},{}],[{x:1.2},{}],[{yaw:Math.PI},{}],[{}, {brake:true}],[{},{handbrake:true}],[{},{right:true}],[{},{left:true}]]){
+  const assist=createLaneAssist(straight),car={speed:8,x:0,z:1,yaw:.12,steering:0};
+  assert.equal(assist.update(car,{},1,dt),0);
+  assist.update(car,{left:true},1,dt);
+  assert.equal(assist.update({...car,...change},keys,1,dt),0);
+  assist.reset();
+  assert.equal(assist.update(car,{},1,dt),0);
+}
+console.log('PASS manual priority, drift, reverse, collision, off-road and reset guards');
