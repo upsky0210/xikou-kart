@@ -17,5 +17,11 @@ for p in [*site.glob('*.html'),site/'campus/index.html']:
     s=p.read_text(encoding='utf-8')
     s=re.sub(r'((?:src|href)="(?!data:)[^"?]+\.(?:js|css))(?:\?[^\"]*)?"',rf'\1?build={version}"',s)
     s=re.sub(r'(drive=1)(?:&(?:amp;)?build=[a-zA-Z0-9-]+)?',rf'\1&build={version}',s)
+    if p.name=='play.html':
+        s=s.replace('<b data-build>本機</b>',f'<b data-build>{version[:7]}</b>')
+        if f'<b data-build>{version[:7]}</b>' not in s:
+            raise SystemExit('Missing release badge')
+    if p.name=='index.html':
+        s=s.replace("'release','local'",f"'release','{version}'")
     p.write_text(s,encoding='utf-8')
 print(f'Asset build version: {version}')

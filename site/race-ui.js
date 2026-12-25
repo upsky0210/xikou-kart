@@ -146,7 +146,7 @@ function drawRace(race){
   $('#countdown small').textContent=counting?'準備出發 · ◉ 油門':lastState?.rocketOutcome==='boost'?'火箭起跑！':lastState?.rocketOutcome==='burn'?'燒胎了！':'挑戰開始';$('#countdown span').textContent=counting?'倒數結束後開始計時':'依序通過光門';
 }
 
-$('.layout-label').lastChild.textContent=ROUTE_ID==='grand'?'全校大巡迴':['courtyard','grand'].includes(ROUTE_ID)?'原校園・走廊中庭':ROUTE_ID==='campus'?'全校賽道配置':'v221 戶外配置';$('#trackSelect').value=ROUTE_ID;$('#lapSelect').value=String(LAPS);
+$('.layout-label').lastChild.textContent=ROUTE_ID==='grand'?'全校大巡迴':['courtyard','grand'].includes(ROUTE_ID)?'原校園・走廊中庭':ROUTE_ID==='campus'?'全校賽道配置':'操場環線';$('#trackSelect').value=ROUTE_ID;$('#lapSelect').value=String(LAPS);
 if(['courtyard','grand'].includes(ROUTE_ID)){$('[data-spawn=north]').textContent='走廊試駕';$('[data-spawn=east]').textContent='中庭試駕';$('.start-note span').textContent=ROUTE_ID==='grand'?'全校外圈＋完整操場＋走廊中庭 · 大巡迴':'原校園走廊＋中庭＋操場 · 一圈／兩圈';}
 for(const id of ['trackSelect','lapSelect'])$('#'+id).onchange=()=>{const u=new URL(location.href);u.searchParams.set('track',$('#trackSelect').value);u.searchParams.set('laps',$('#lapSelect').value);location.href=u.href;};
 if(ITEMS_ENABLED){const guide=document.createElement('div');guide.className='item-guide';for(const id of itemIds(ITEM_COUNT)){const p=document.createElement('p');p.textContent=`${ITEMS[id].name}：${ITEMS[id].note}`;guide.append(p);}$('#helpScreen .dialog').append(guide);}

@@ -139,3 +139,11 @@ body:has(#startScreen:not([hidden])) #world{left:0;width:100%;height:34vh;top:va
 @media(min-width:851px) and (max-height:720px){
   #startScreen .pit:has(#itemSetRow:not([hidden])) #modeDescription{display:none}
 }
+
+#startScreen .release{background:#ffde53;color:#103543;padding:5px 12px;border-radius:8px;font-size:19px;white-space:nowrap;font-weight:900}
+#startScreen .release b{font-family:Consolas,monospace}
+@media(max-width:900px){
+ #startScreen .release{font-size:16px;padding:4px 7px}
+ #startScreen .pitbar h1 i{display:none}
+ #startScreen .pitbar h1{font-size:23px;margin:4px 0}
+}
