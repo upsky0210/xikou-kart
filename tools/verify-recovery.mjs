@@ -96,3 +96,51 @@ for(const side of [-1,1]){
   }
 }
 console.log('PASS immediate correction after release and countersteering');
+
+// An assisted kart should stay on its chosen line until it nears the edge.
+for(const side of [-1,1]){
+  const assist=createLaneAssist(straight);
+  const car={speed:8,x:side*.85,z:1,yaw:0};
+  assert.equal(assist.update(car,{},1,dt),0);
+  assert.equal(assist.update(car,{left:true},1,dt),0);
+  assert.ok(assist.update(car,{},1,dt)*side<0);
+  assert.equal(assist.update({...car,x:side*.2},{},1,dt),0);
+  assert.equal(assist.update({...car,x:side*1.2},{},1,dt),0);
+}
+
+const courtyardAssist=createLaneAssist(ROUTES.courtyard);
+function sampleBend(distance,expected,keys={},change={}){
+  const car={...createState(courtyardPoseAt(distance)),speed:11,...change};
+  const input={manual:true,throttle:true,...keys};
+  input.assistYaw=courtyardAssist.update(car,input,expected,dt);
+  return {car,input};
+}
+const straightRun=sampleBend(10,1);
+const approach=sampleBend(168,16);
+const turn=sampleBend(173,17,{right:true});
+const gap=sampleBend(185,18);
+assert.equal(straightRun.input.assistSpeed,Infinity);
+assert.ok(approach.input.assistSpeed<11 && approach.input.assistSpeed>turn.input.assistSpeed);
+assert.ok(turn.input.assistSpeed<5.5 && turn.input.assistSpeed>=4);
+assert.equal(turn.input.assistYaw,0);
+assert.ok(gap.input.assistSpeed<=5.5);
+assert.ok(sampleBend(186,18).input.assistYaw<0);
+assert.ok(sampleBend(180,17).input.assistYaw>0);
+step(approach.car,approach.input,dt,grid,null,DRIVE);
+assert.ok(approach.car.speed<11 && approach.car.speed>=11-DRIVE.braking*dt);
+for(const [keys,change] of [[{brake:true},{}],[{handbrake:true},{}],[{},{speed:-3}],[{},{drifting:true}],[{},{collisionPulse:.1}]]){
+  const {input}=sampleBend(173,17,keys,change);
+  assert.equal(input.assistSpeed,Infinity);
+  assert.equal(input.assistYaw,0);
+}
+for(const id of ['field','campus','grand','courtyard']){
+  const route=ROUTES[id],assist=createLaneAssist(route),gates=makeGates(route);
+  for(const [i,g] of gates.entries()){
+    const keys={manual:true,left:true};
+    const car={x:g.x,z:g.z,yaw:Math.atan2(g.fx,g.fz),speed:9};
+    assert.equal(assist.update(car,keys,i+1,dt),0);
+    assert.ok(keys.assistSpeed>=4);
+    if(id==='field')assert.equal(keys.assistSpeed,Infinity);
+  }
+}
+console.log('PASS edge correction, consecutive corner preview, gradual braking and assist guards');

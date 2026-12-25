@@ -71,6 +71,10 @@ export function step(s,input,dt,grid,bounds,cfg=DRIVE){
   if(input.handbrake)s.speed=toward(s.speed,0,(s.drifting?cfg.driftDrag:cfg.handbrake)*dt);
   const speedCap=boosting?cfg.maxSpeed*cfg.boostMultiplier:Math.max(cfg.maxSpeed,previousSpeed-cfg.boostDecay*dt);
   s.speed=clamp(s.speed,-cfg.reverseSpeed,speedCap);
+  // Assisted races only: bleed speed progressively even under held throttle.
+  if(input.manual&&input.assistSpeed>0&&!input.brake&&!input.handbrake&&!s.drifting&&s.speed>input.assistSpeed){
+    s.speed=Math.min(s.speed,Math.max(input.assistSpeed,previousSpeed-9*dt));
+  }
   const steerFactor=clamp(Math.abs(s.speed)/cfg.maxSpeed,0,1),maxSteer=cfg.steeringLow+(cfg.steeringHigh-cfg.steeringLow)*steerFactor*steerFactor;
   const direction=(input.left?1:0)-(input.right?1:0);
   // Clear residual steering faster on release or correction, without
