@@ -13,10 +13,19 @@ export function playerDirectionInput(s,input){
 }
 export class TrackRecovery {
  constructor(){this.reset();}
- reset(){this.previous=null;this.pending=0;this.stalled=0;}
- update({height,lastGateHeight,error,speed,dt,active,paused=false}){
+ reset(){this.previous=null;this.pending=0;this.stalled=0;this.blocked=0;this.anchor=null;}
+ update({height,lastGateHeight,error,speed,dt,active,paused=false,x,z,driving=false,contact=false}){
   if(!active||!C.enabled){this.reset();return false;}
   if(paused)return false;
+  // A kart pinned against a pillar can report crawl speed even when the
+  // collision solver moves it back to the very same position every step.
+  if(driving&&contact&&Number.isFinite(x)&&Number.isFinite(z)){
+    if(!this.anchor||Math.hypot(x-this.anchor.x,z-this.anchor.z)>C.blockedRadius){
+      this.anchor={x,z};this.blocked=0;
+    }
+    this.blocked+=dt;
+    if(this.blocked>=C.blockedSeconds){this.reset();return true;}
+  }else{this.anchor=null;this.blocked=0;}
   if(this.previous!==null&&this.previous-height>C.dropHeight)this.pending=C.waitSeconds;
   this.previous=height;
   if(height>C.groundHeight){this.pending=0;this.stalled=0;return false;}

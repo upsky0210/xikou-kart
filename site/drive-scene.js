@@ -242,6 +242,8 @@ export async function initScene(api){
   let cameraSnap=true,last=performance.now(),lastSend=0,lastMetrics=0,samples=[],qualityFrames=0,qualityTime=0,qualityRatio=Math.min(devicePixelRatio,1.5);
   const target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray();
   const nearbyBoxes=cameraCandidates(staticCameraBoxes);
+  const chase=new T.Vector3();
+  let overhead=false;
   function constrainCamera(point){
     direction.copy(point).sub(target);const len=direction.length();if(len<.01)return point;
     ray.set(target,direction.divideScalar(len));let nearest=len;
@@ -262,9 +264,24 @@ export async function initScene(api){
     const fov=view.fov;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*SPEED_VIEW.camera.fovResponse);camera.updateProjectionMatrix();}
     target.set(state.x,y+SPEED_VIEW.camera.targetHeight,state.z);
     desired.set(state.x-fx*distance,y+view.height,state.z-fz*distance);constrainCamera(desired);
-    if(cameraSnap){camera.position.copy(desired);cameraSnap=false;}else camera.position.lerp(desired,1-Math.exp(-(unwinding?12:DRIVE.cameraSmoothing)*dt));
-    constrainCamera(camera.position);
-    const ahead=covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead;
+    // Keep the chase simulation separate so a wall cannot make the camera
+    // bounce between the driver's head and the high view on alternate frames.
+    if(cameraSnap){chase.copy(desired);cameraSnap=false;overhead=false;}
+    else chase.lerp(desired,1-Math.exp(-(unwinding?12:DRIVE.cameraSmoothing)*dt));
+    constrainCamera(chase);
+    camera.position.copy(chase);
+    overhead=elevated&&Math.hypot(chase.x-state.x,chase.z-state.z)<(overhead?2.75:2.15);
+    car.visible=true;
+    if(overhead){
+      camera.position.set(state.x-fx*.4,y+5.4,state.z-fz*.4);
+      constrainCamera(camera.position);
+      // Low roof: switch to a clear driver's view instead of clipping the kart.
+      if(camera.position.y-y<3.5){
+        car.visible=false;
+        camera.position.set(state.x,y+1.45,state.z);
+      }
+    }
+    const ahead=overhead&&car.visible ? .65 : covered?SPEED_VIEW.camera.coveredLookAhead:SPEED_VIEW.camera.lookAhead;
     camera.lookAt(state.x+fx*ahead+fz*turnLead,y+SPEED_VIEW.camera.lookHeight,state.z+fz*ahead-fx*turnLead);
   }
   const report={route:ROUTE_ID,laps:LAPS,layout:D.layoutVersion,layoutBounds:D.outdoor.wall,northGap:D.outdoor.northGap??null,optimization,obstacles,walls,bounds,spawns,supplies,config:Object.fromEntries(Object.entries(cfg).filter(([,v])=>typeof v!=='function')),...(elevated?{sourceBoxes:f1.boxes,ceilings:f1.ceilRects,platforms:f1.walk.filter(w=>w.kind!=='outdoor').map(w=>({bounds:w.m,kind:w.kind,name:w.room?.name}))}:{})};
@@ -318,7 +335,21 @@ export async function initScene(api){
     itemWorld?.update(playing&&race?.phase!=='finished');
     gateMarkers.forEach((mesh,i)=>{mesh.visible=playing&&mode==='race'&&race?.phase!=='finished'&&i===(race?.expected??0)%gates.length;});
     for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);rivalModel.car.position.set(r.x,y+.075,r.z);const tilt=groundTilt(heightAt,r.x,r.z,r.yaw);rivalModel.car.rotation.set(tilt.pitch,r.yaw,tilt.roll,'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
-    if(elevated&&trackRecovery.update({height:heightAt(state.x,state.z),lastGateHeight:race?heightAt(gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].x,gates[Math.max(0,Math.min(gates.length-1,race.expected-1))].z):0,error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,dt:Math.min(elapsed,DRIVE.maxFrameTime),paused,active:playing&&race?.phase==='racing'})){reset();race.say('已救援回到最後檢查點，計時繼續',3);}
+    if(elevated){
+      const gate=gates[Math.max(0,(race?.expected??0)-1)];
+      const controls=state.collisionPulse>0?input():null;
+      const rescue=trackRecovery.update({
+        height:heightAt(state.x,state.z),lastGateHeight:heightAt(gate.x,gate.z),
+        error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,
+        x:state.x,z:state.z,contact:state.collisionPulse>0,
+        driving:!!controls&&!controls.handbrake&&controls.throttle!==controls.brake,
+        dt:Math.min(elapsed,DRIVE.maxFrameTime),paused,active:playing&&race?.phase==='racing'
+      });
+      if(rescue){
+        reset();
+        race.say('已救援回到最後檢查點，請再按油門',3);
+      }
+    }
     const floorY=heightAt(state.x,state.z);state.groundHeight=floorY;
     car.position.set(state.x,floorY+.075,state.z);car.rotation.set(0,state.yaw,0,'YXZ');
     if(elevated){const tilt=groundTilt(heightAt,state.x,state.z,state.yaw);car.rotation.x=tilt.pitch;car.rotation.z=tilt.roll;}
@@ -333,6 +364,7 @@ export async function initScene(api){
     for(const w of wheels){if(w.front)w.pivot.rotation.y=state.steering;w.tire.rotation.x+=state.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}
     steeringWheel.rotation.z=-state.steering;driver.rotation.z=-state.steering*Math.min(1,Math.abs(state.speed)/8)*.12;head.rotation.y=!playing&&garage?Math.sin(now*.0014)*.045:0;
     const cameraStarted=perf?.mark();
+    if(!playing||intro>0)car.visible=true;
     if(playing&&intro>0)flyover(camera,gates,intro);else if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
     if(perf)perf.endStage('cameraMs',cameraStarted);
     api.stepLighting?.(Math.min(elapsed,.1));

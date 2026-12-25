@@ -6,7 +6,8 @@ const {ROUTES,lengthMetres}=await import('../site/track-config.js');
 const {ElevationGrid,COURTYARD_DRIVE}=await import('../site/courtyard-world.js');
 const {nearestOnCourtyard,courtyardHeightAt}=await import('../site/courtyard-route.js');
 const {makeGates,RaceSession}=await import('../site/race-core.js');
-const {contacts,createState}=await import('../site/drive-core.js');
+const {TrackRecovery}=await import('../site/recovery-core.js');
+const {contacts,createState,step,resetState}=await import('../site/drive-core.js');
 const {Opponent}=await import('../site/opponent-core.js');
 const {getDifficulty}=await import('../site/difficulty-config.js');
 const {GhostRecorder,validGhost,saveGhost,readGhost}=await import('../site/ghost-core.js');
@@ -19,6 +20,40 @@ const heightAt=(x,z)=>nearestOnCourtyard(x,z).error<2?courtyardHeightAt(x,z):0,g
 assert.ok(lengthMetres(route.points)>850&&lengthMetres(route.points)<870);assert.deepEqual(route.points[0],route.points.at(-1));assert.equal(gates.length,52);
 for(let i=1;i<route.points.length;i++)assert.ok(Math.hypot(...route.points[i].map((x,j)=>(x-route.points[i-1][j])/18))<3,'continuous route segments');
 for(let i=0;i<gates.length;i++){const race=new RaceSession({gates});race.expected=i+1;assert.equal(contacts(createState(race.resetPose()),grid,COURTYARD_DRIVE).length,0,`reset blocked at gate ${i}`);}
+// Reproduce a head-on stall against the parking canopy pillar after gate 49.
+// The engine still reports crawl speed while collision resolution cancels travel.
+{
+ const race=new RaceSession({gates,laps:1}).begin(),dt=COURTYARD_DRIVE.fixedStep;
+ race.advance(100);race.expected=49;
+ const gate=gates[48],s=createState({x:gate.x-.7,z:gate.z,yaw:Math.PI});
+ const monitor=new TrackRecovery();
+ for(let i=0;i<4/dt;i++){
+   const from={x:s.x,z:s.z};
+   race.advance(dt);
+   step(s,{manual:true,throttle:true},dt,grid,fixture.bounds,COURTYARD_DRIVE);
+   race.observeMove(from,s);
+   if(monitor.update({x:s.x,z:s.z,speed:s.speed,contact:s.collisionPulse>0,driving:true,
+       height:heightAt(s.x,s.z),lastGateHeight:0,error:nearestOnCourtyard(s.x,s.z).error,dt,active:true})){
+     assert.ok(s.collisions>100 && s.speed>=.5);
+     assert.equal(race.expected,49);
+     const elapsed=race.elapsed;
+     resetState(s,race.resetPose());
+     assert.equal(race.elapsed,elapsed);
+     assert.equal(contacts(s,grid,COURTYARD_DRIVE).length,0);
+     break;
+   }
+ }
+ assert.equal(race.resets,1);
+ for(let i=0;i<5/dt&&race.expected===49;i++){
+   const from={x:s.x,z:s.z};
+   race.advance(dt);
+   step(s,{manual:true,throttle:true},dt,grid,fixture.bounds,COURTYARD_DRIVE);
+   race.observeMove(from,s);
+ }
+ assert.equal(race.expected,50);
+ assert.equal(s.collisions,0,'straight relaunch must clear the parking canopy');
+ console.log('PASS parking pillar after gate 49: recover, retain progress and reach gate 50');
+}
 assert.equal(getDifficulty('unknown').id,'normal');
 const times=[],evidence=[];let recording,result;
 for(const difficulty of ['easy','normal','hard']){

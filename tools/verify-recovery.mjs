@@ -144,3 +144,20 @@ for(const id of ['field','campus','grand','courtyard']){
   }
 }
 console.log('PASS edge correction, consecutive corner preview, gradual braking and assist guards');
+
+// Resting, scraping while moving and short contacts must not trigger a tow.
+{
+  const recovery=new TrackRecovery();
+  const tick=(extra={})=>recovery.update({x:0,z:0,speed:.65,height:0,lastGateHeight:0,
+    error:0,driving:true,contact:true,active:true,dt:.1,...extra});
+  for(let i=0;i<35;i++)assert.equal(tick({driving:false}),false);
+  for(let i=0;i<35;i++)assert.equal(tick({z:i*.08}),false);
+  for(let i=0;i<35;i++)assert.equal(tick({contact:false}),false);
+  for(let i=0;i<10;i++)assert.equal(tick(),false);
+  for(let i=0;i<30;i++)assert.equal(tick({paused:true}),false);
+  assert.equal(tick({active:false}),false);
+  for(let i=0;i<15;i++)assert.equal(tick(),false);
+  assert.equal(tick(),true);
+  assert.equal(tick(),false);
+  console.log('PASS sustained collision requires drive intent and no displacement; pause freezes rescue');
+}

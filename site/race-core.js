@@ -6,7 +6,7 @@ export function makeGates(route=ACTIVE_ROUTE){
   return route.checkpoints.map((index,i)=>{
     const p=route.points[index],before=route.points[index?index-1:route.points.length-2],after=route.points[(index+1)%(route.points.length-1)];
     const [x,z]=world(p),len=Math.hypot(after[0]-before[0],after[1]-before[1]);
-    return{id:i,x,z,fx:(after[0]-before[0])/len,fz:(after[1]-before[1])/len,halfWidth:Math.max(3.6,route.width/2+1.8)};
+    return{id:i,x,z,resetRight:route.resetRight?.[i]??0,fx:(after[0]-before[0])/len,fz:(after[1]-before[1])/len,halfWidth:Math.max(3.6,route.width/2+1.8)};
   });
 }
 export function crossedGate(from,to,gate,forward=true){
@@ -60,7 +60,8 @@ export class RaceSession {
   resetPose(){
     this.resets++;this.say('已回到最後通過的檢查點，計時繼續',2.5);
     const gate=this.gates[Math.max(0,Math.min(this.gates.length-1,this.expected-1))],offset=this.expected===0?-3:0;
-    return{x:gate.x+gate.fx*offset,z:gate.z+gate.fz*offset,yaw:Math.atan2(gate.fx,gate.fz)};
+    const right=this.expected===0?0:(gate.resetRight??0);
+    return{x:gate.x+gate.fx*offset-gate.fz*right,z:gate.z+gate.fz*offset+gate.fx*right,yaw:Math.atan2(gate.fx,gate.fz)};
   }
   snapshot(){return{phase:this.phase,countdown:this.countdown,totalLaps:this.totalLaps,lap:Math.min(this.totalLaps,this.lapTimes.length+1),elapsed:this.elapsed,lapElapsed:Math.max(0,this.elapsed-this.lapStart),lapTimes:[...this.lapTimes],bestLap:this.lapTimes.length?Math.min(...this.lapTimes):null,expected:this.expected,nextGate:this.expected%this.gates.length,passed:Math.min(this.expected,this.gates.length),gateCount:this.gates.length,message:this.elapsed<=this.messageUntil?this.message:'',name:this.name,id:this.id,invalidLaps:this.invalidLaps,resets:this.resets};}
   result(){if(this.phase!=='finished')return null;return{id:this.id,name:this.name,totalMs:Math.round(this.elapsed*1000),lapMs:this.lapTimes.map(s=>Math.round(s*1000)),bestLapMs:Math.round(Math.min(...this.lapTimes)*1000),date:new Date().toISOString(),track:TRACK_ID};}
