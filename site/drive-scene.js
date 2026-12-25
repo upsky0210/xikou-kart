@@ -102,7 +102,7 @@ export async function initScene(api){
   const itemWorld=ITEMS_ENABLED?new ItemWorld(T,scene):null,clearItemLine=itemBlocker(obstacles,walls);let itemRace=null;
   let spawnId='field',safe={...spawns.field},safeDistance=0,playing=false,paused=false,collisionUntil=0;
   let difficulty='normal',duel=false,opponents=[],rivalModels=[];
-  const trackRecovery=new TrackRecovery(),directionMonitor=new DirectionMonitor(),rocketStart=new RocketStart();
+  const trackRecovery=new TrackRecovery(route),directionMonitor=new DirectionMonitor(),rocketStart=new RocketStart();
   let mode='practice',race=null,finishSent=false,qaDriver=null,sessionName='訪客';
   let intro=0,peak=0,drifts=0,wasDrifting=false;
   const order=()=>standings(race,state,profile.id,opponents,rivalModels);
@@ -339,6 +339,7 @@ export async function initScene(api){
       const gate=gates[Math.max(0,(race?.expected??0)-1)];
       const controls=state.collisionPulse>0?input():null;
       const rescue=trackRecovery.update({
+        expected:race?.expected,
         height:heightAt(state.x,state.z),lastGateHeight:heightAt(gate.x,gate.z),
         error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,
         x:state.x,z:state.z,contact:state.collisionPulse>0,

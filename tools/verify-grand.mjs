@@ -20,19 +20,41 @@ const heightAt=(x,z)=>nearestOnCourtyard(x,z).error<2?courtyardHeightAt(x,z):0,g
 assert.ok(lengthMetres(route.points)>850&&lengthMetres(route.points)<870);assert.deepEqual(route.points[0],route.points.at(-1));assert.equal(gates.length,52);
 for(let i=1;i<route.points.length;i++)assert.ok(Math.hypot(...route.points[i].map((x,j)=>(x-route.points[i-1][j])/18))<3,'continuous route segments');
 for(let i=0;i<gates.length;i++){const race=new RaceSession({gates});race.expected=i+1;assert.equal(contacts(createState(race.resetPose()),grid,COURTYARD_DRIVE).length,0,`reset blocked at gate ${i}`);}
+// Traverse the entire route, including the outdoor crossing at gate 7.
+// The same geometric ramp must still trigger a real fall on the inner loop.
+{
+ const monitor=new TrackRecovery(route);
+ let expected=1,drop=false,raisedGate=0,last=0;
+ for(const [i,[px,pz]] of route.points.entries()){
+   if(i===route.checkpoints[expected])expected++;
+   const x=(px-1100)/18,z=(pz-700)/18,height=heightAt(x,z);
+   const gate=gates[expected-1];
+   if(expected===7&&last-height>.65)drop=true;
+   if(heightAt(gate.x,gate.z)>.9&&expected>10)raisedGate=expected;
+   assert.equal(monitor.update({expected,x,z,height,lastGateHeight:heightAt(gate.x,gate.z),
+     error:nearestOnCourtyard(x,z).error,speed:8,dt:.1,active:true}),false,'unexpected rescue after gate '+expected);
+   last=height;
+ }
+ assert.ok(drop&&raisedGate);
+ const tick=height=>monitor.update({expected:raisedGate,height,lastGateHeight:1.2,
+   error:3,speed:6,dt:.1,active:true});
+ tick(1.2);
+ assert.ok(Array.from({length:18},()=>tick(0)).some(Boolean));
+ console.log('PASS all 52 grand tour intervals: outdoor crossing safe, raised courtyard fall rescued');
+}
 // Reproduce a head-on stall against the parking canopy pillar after gate 49.
 // The engine still reports crawl speed while collision resolution cancels travel.
 {
  const race=new RaceSession({gates,laps:1}).begin(),dt=COURTYARD_DRIVE.fixedStep;
  race.advance(100);race.expected=49;
  const gate=gates[48],s=createState({x:gate.x-.7,z:gate.z,yaw:Math.PI});
- const monitor=new TrackRecovery();
+ const monitor=new TrackRecovery(route);
  for(let i=0;i<4/dt;i++){
    const from={x:s.x,z:s.z};
    race.advance(dt);
    step(s,{manual:true,throttle:true},dt,grid,fixture.bounds,COURTYARD_DRIVE);
    race.observeMove(from,s);
-   if(monitor.update({x:s.x,z:s.z,speed:s.speed,contact:s.collisionPulse>0,driving:true,
+   if(monitor.update({expected:race.expected,x:s.x,z:s.z,speed:s.speed,contact:s.collisionPulse>0,driving:true,
        height:heightAt(s.x,s.z),lastGateHeight:0,error:nearestOnCourtyard(s.x,s.z).error,dt,active:true})){
      assert.ok(s.collisions>100 && s.speed>=.5);
      assert.equal(race.expected,49);

@@ -12,9 +12,18 @@ export function playerDirectionInput(s,input){
  s.steering=0;return {...input,left:false,right:false,handbrake:false};
 }
 export class TrackRecovery {
- constructor(){this.reset();}
+ constructor(route){
+  // The grand tour crosses a ramp on the outdoor lap. Only interpret a
+  // height discontinuity as a fall when racing the courtyard part.
+  if(route?.courtyardRange){
+    const [start,end]=route.courtyardRange;
+    this.courtyardLeg=route.checkpoints.map((index,i)=>
+      index<end&&(route.checkpoints[i+1]??route.points.length)>start);
+  }
+  this.reset();
+ }
  reset(){this.previous=null;this.pending=0;this.stalled=0;this.blocked=0;this.anchor=null;}
- update({height,lastGateHeight,error,speed,dt,active,paused=false,x,z,driving=false,contact=false}){
+ update({expected,height,lastGateHeight,error,speed,dt,active,paused=false,x,z,driving=false,contact=false}){
   if(!active||!C.enabled){this.reset();return false;}
   if(paused)return false;
   // A kart pinned against a pillar can report crawl speed even when the
@@ -26,6 +35,10 @@ export class TrackRecovery {
     this.blocked+=dt;
     if(this.blocked>=C.blockedSeconds){this.reset();return true;}
   }else{this.anchor=null;this.blocked=0;}
+  // A blocked kart still needs rescue on either part of the route.
+  if(this.courtyardLeg&&!this.courtyardLeg[expected-1]){
+    this.previous=null;this.pending=0;this.stalled=0;return false;
+  }
   if(this.previous!==null&&this.previous-height>C.dropHeight)this.pending=C.waitSeconds;
   this.previous=height;
   if(height>C.groundHeight){this.pending=0;this.stalled=0;return false;}
