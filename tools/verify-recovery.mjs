@@ -52,22 +52,22 @@ console.log('PASS manual left/right release and correction with unchanged turn-i
 const {createLaneAssist}=await import('../site/lane-assist.js');
 const straight={id:'test',width:2,points:[[1100,700],[1100,1060]],checkpoints:[0,1]};
 const dt=DRIVE.fixedStep;
-function deviation(side,enabled){
+function deviation(side,enabled,angle=.12){
   const assist=createLaneAssist(straight);
-  const car=createState({x:0,z:1,yaw:side*.12});
+  const car=createState({x:0,z:1,yaw:side*angle});
   car.speed=8;
   if(enabled)assist.update(car,{left:side>0,right:side<0},1,dt);
-  for(let i=0;i<66;i++){
+  for(let i=0;i<105;i++){
     const assistYaw=enabled?assist.update(car,{},1,dt):0;
-    assert.ok(Math.abs(assistYaw)<=.24);
-    step(car,{manual:true,assistYaw},dt,grid,null,DRIVE);
+    assert.ok(Math.abs(assistYaw)<=1.35);
+    step(car,enabled?{manual:true,assistYaw}:{manual:true},dt,grid,null,DRIVE);
   }
   assert.equal(assist.update(car,{},1,dt),0);
   return Math.abs(car.x);
 }
 for(const side of [-1,1]){
   const before=deviation(side,false),after=deviation(side,true);
-  assert.ok(after<before*.8);
+  assert.ok(after<before*.35);
   console.log('PASS 2m lane exit deviation (m)',before,after);
 }
 for(const [change,keys] of [[{speed:-3},{}],[{drifting:true},{}],[{collisionPulse:.2},{}],[{x:1.2},{}],[{yaw:Math.PI},{}],[{}, {brake:true}],[{},{handbrake:true}],[{},{right:true}],[{},{left:true}]]){
@@ -79,3 +79,20 @@ for(const [change,keys] of [[{speed:-3},{}],[{drifting:true},{}],[{collisionPuls
   assert.equal(assist.update(car,{},1,dt),0);
 }
 console.log('PASS manual priority, drift, reverse, collision, off-road and reset guards');
+
+for(const side of [-1,1]){
+  const before=deviation(side,false,.35),after=deviation(side,true,.35);
+  assert.ok(after<.55 && after<before*.3);
+  console.log('20 degree exit deviation (m)',before,after);
+  for(const counter of [true,false]){
+    const car=createState({x:0,z:1,yaw:side*.2});
+    car.speed=9;car.steering=side*.4;
+    const assist=createLaneAssist(straight);
+    assist.update(car,{left:side>0,right:side<0},1,dt);
+    const keys={manual:true,left:counter&&side<0,right:counter&&side>0};
+    keys.assistYaw=assist.update(car,keys,1,dt);
+    step(car,keys,dt,grid,null,DRIVE);
+    assert.ok(car.steering*side<=0 && car.yaw*side<.2);
+  }
+}
+console.log('PASS immediate correction after release and countersteering');

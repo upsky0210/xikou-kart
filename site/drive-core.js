@@ -78,6 +78,10 @@ export function step(s,input,dt,grid,bounds,cfg=DRIVE){
   const manual=input.manual && s.speed>0 && !s.drifting;
   const returning=direction===0;
   const correcting=direction*s.steering<0;
+  // Only assisted manual races supply assistYaw (including zero).
+  // Drop the old steering lock on release or reversal, then turn in normally.
+  if(manual&&input.assistYaw!==undefined&&!input.handbrake&&!input.brake&&
+      (returning||correcting))s.steering=0;
   const steerRate=returning?cfg.steeringReturnRate*(manual?2:1):
     correcting?cfg.counterSteeringRate*(manual?2.5:1):cfg.steeringRate;
   const targetSteer=direction*maxSteer*(s.drifting?cfg.driftSteeringMultiplier:1);
