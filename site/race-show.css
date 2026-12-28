@@ -1,4 +1,4 @@
-#fly,#order,#pass,#bend,#resultScreen,#countdown{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;font-weight:900}
+#fly,#order,#pass,#roadCue,#resultScreen,#countdown{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;font-weight:900}
 #fly{position:fixed;inset:0;z-index:8;pointer-events:none;display:flex;align-items:end;justify-content:space-between;padding:5vw;background:linear-gradient(transparent 48%,#062733ed);color:white}
 #fly strong,#fly span{display:block;font-size:clamp(26px,4vw,60px)}
 #fly span{font-size:22px;color:#ffe061;margin-top:6px}
@@ -12,14 +12,13 @@
 #raceHud{background:#103543f5;font-weight:800}
 #raceHud :is(#lapLabel,#checkpointLabel,#raceMessage,#positionLabel,.lap-detail,#lapTime,#bestLap){font-size:16px;color:#fff;opacity:1;letter-spacing:0}
 #raceHud #positionLabel{color:#ffdf56;font-size:21px}
-#pass,#bend{position:fixed;pointer-events:none;z-index:5;color:white;border-radius:14px;padding:10px 14px;font-size:18px;background:#103543f5}
+#pass{position:fixed;pointer-events:none;z-index:5;color:#103543;border-radius:14px;padding:10px 14px;background:#ffdc55}
 #order{margin-top:7px;border-top:1px solid #71939f;padding-top:5px;font-size:17px;line-height:1.5}
 #order b{color:#ffdd56;font-size:17px}
 #order span{float:right;font-variant-numeric:tabular-nums}
 #order .mine{background:#ffdc55;color:#102e39;padding:0 6px;margin:0 -6px;border-radius:5px}
-#bend,#pass{left:50%;transform:translateX(-50%);font-size:24px;white-space:nowrap;top:19%;box-shadow:0 3px 12px #0003}
-#pass{top:30%;background:#ffdc55;color:#103543}
-body:has(.final-lap-banner:not([hidden])) :is(#bend,#pass){visibility:hidden}
+#pass{left:50%;transform:translateX(-50%);font-size:24px;white-space:nowrap;top:30%;box-shadow:0 3px 12px #0003}
+body:has(.final-lap-banner:not([hidden])) :is(#roadCue,#pass,#rub){visibility:hidden}
 #resultScreen{background:#092638bf;padding:14px;justify-content:center;align-items:center}
 #resultScreen .result-dialog{width:min(1040px,96vw);max-height:94dvh;grid-template-columns:1fr 1fr;touch-action:pan-y;color:#103543}
 #resultScreen :is(.result-main,.result-board){padding:clamp(16px,2vw,32px);min-width:0}
@@ -59,7 +58,7 @@ body:has(.final-lap-banner:not([hidden])) :is(#bend,#pass){visibility:hidden}
 @media(max-height:690px),(max-width:900px){
  #order{font-size:16px;line-height:1.35}
  #order b{font-size:15px}
- #bend,#pass{font-size:19px;padding:6px 10px}
+ #pass{font-size:19px;padding:6px 10px}
  #resultScreen .result-laps b{font-size:16px}
 }
 @media(max-width:760px){
@@ -68,11 +67,62 @@ body:has(.final-lap-banner:not([hidden])) :is(#bend,#pass){visibility:hidden}
  .place img{width:60px}
  #fly{flex-direction:column;justify-content:end;gap:12px;align-items:center;text-align:center}
  #order{font-size:15px}
- #bend,#pass{top:24%}
- #pass{top:30%}
 }
 #resultScreen #ghostResult{font-size:17px!important;color:#00655e!important}
 @media(max-height:690px){#raceHud:has(#order:not([hidden])) .lap-detail{display:none}}
 @media(max-width:600px){#order{display:none}#raceHud .race-topline,#raceHud .lap-detail{flex-wrap:wrap}}
-@media(max-height:550px){#order{display:none}#bend{top:22%}#pass{top:36%}}
-#fly[hidden],#order[hidden],#pass[hidden],#bend[hidden],#recordBadge[hidden]{display:none!important}
+@media(max-height:550px){#order{display:none}#pass{top:36%}}
+#fly[hidden],#order[hidden],#pass[hidden],#recordBadge[hidden]{display:none!important}
+
+#helpScreen .line-key{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 16px}
+.line-key b,#roadCue b{font-size:17px;background:#65f5ae;color:#092f2c;border-radius:8px;padding:4px 10px}
+.line-key b:nth-child(2),#roadCue[data-cue="1"] b{background:#ffdf50;color:#342701}
+.line-key b:last-child,#roadCue[data-cue="2"] b{background:#bb2028;color:white}
+#helpScreen .game-settings select{max-width:68%;font-weight:900}
+#roadCue,#rub,#finishFlag{pointer-events:none;position:fixed;color:white;font-weight:900}
+#roadCue{z-index:5;top:17%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:#0b2c39f7;border-radius:13px;padding:6px;white-space:nowrap;box-shadow:0 2px 10px #0004}
+#roadCue span{font-size:22px;padding:0 6px}
+#roadCue b{font-size:20px}
+#roadCue.sprint{outline:3px solid #ffdb47}
+#order b.chasing{display:block;color:#ffe061;line-height:1.6}
+#rub{z-index:6;right:3vw;top:39%;background:#7e3110;border:2px solid #ffe187;font-size:19px;border-radius:8px;padding:6px 13px}
+#rub[data-side=left]{left:3vw;right:auto;top:12%}
+#finishFlag{z-index:100;inset:0;display:grid;align-content:center;justify-items:center;background:#0b293947;animation:flagFade 1.05s ease both}
+#finishFlag b{font-size:clamp(38px,6vw,82px);background:#ffda43;color:#092e39;transform:skew(-9deg);padding:8px 9vw;box-shadow:0 5px #b78500}
+#finishFlag::before,#finishFlag::after{content:'';width:100%;height:44px;background:repeating-conic-gradient(white 0 25%,#092e39 0 50%) 0/44px 44px;animation:flagSweep .9s ease-out both}
+#finishFlag::after{animation-direction:reverse}
+.crossing #confetti i{animation-play-state:paused}
+.crossing #resultScreen{opacity:0;pointer-events:none}
+#roadCue[hidden],#rub[hidden],#finishFlag[hidden]{display:none}
+@keyframes flagSweep{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@keyframes flagFade{0%,100%{opacity:0}15%,80%{opacity:1}}
+@media(max-width:760px),(max-height:550px){
+ #roadCue{top:20%;gap:3px;padding:4px}
+ #roadCue span,#roadCue b,#rub{font-size:17px}
+ #rub,#rub[data-side=left]{top:43%;left:auto;right:3vw}
+}
+@media(max-width:560px){#roadCue{top:12%;flex-wrap:wrap;justify-content:center}}
+
+@media(max-height:550px){
+ #raceHud .race-topline{flex-wrap:wrap}
+ #raceHud :is(#lapLabel,#checkpointLabel){white-space:nowrap}
+ body.touch-preview #effectsHud{bottom:16px;padding:7px 12px;width:clamp(150px,30vw,225px)}
+ body.touch-preview #effectsHud :is(#ghostStatus,p){display:none}
+ body.touch-preview #effectsHud .effects-title b{font-size:14px}
+}
+@media(max-width:600px){
+ #raceHud .lap-detail{display:none}
+ #raceHud #raceMessage{line-height:1.4}
+ #raceHud{width:150px}
+ body.touch-preview .map-panel{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px)}
+ body.touch-preview #effectsHud{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px);width:calc(100vw - 146px);max-width:190px}
+ body.touch-preview #effectsHud .effects-title b{font-size:14px}
+ body.touch-preview #effectsHud :is(#ghostStatus,p){display:none}
+}
+@media(max-width:370px){
+ .game-header .brand b{display:none}
+ .game-header .brand{padding:6px;min-width:0}
+ .game-header .brand span{margin:0}
+ #raceHud{left:6px;top:150px}
+ #roadCue{top:11%}
+}

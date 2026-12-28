@@ -4,11 +4,26 @@
 
 **[直接開啟遊戲](https://upsky0210.github.io/xikou-kart/)**
 
-**[操場＋走廊中庭正式賽道](https://upsky0210.github.io/xikou-kart/play.html?track=courtyard&laps=1)**：約 303 公尺，使用完整原校園場景，穿過西側穿堂、走廊與中庭，再由南側坡道回操場。支援一圈／兩圈、自由試駕、安全重置、獨立排行及個人最佳幽靈。走廊與坡道不限速、跟車鏡頭降低到天花板下；橘貓與米格魯已採用確認後的連續立體臉型。原本兩條賽道仍可在選單切換。
+## M8 試玩指南
+
+以下更新適用於「操場環線、走廊中庭、校園巡迴、全校大巡迴」。四樓全校盃沿用獨立的比賽規則與進度。
+
+- **M6 道具競賽**　選 6 或 8 種道具。開過文具盒後按 E 或點道具圖示。粉筆、紙飛機與路面陷阱接近時會提示。透明尺可在 4 秒內擋一次攻擊，前 0.85 秒若擋到近距離且視線暢通的粉筆或紙飛機，可反彈一次。領先者偏向抽到防護，最後一名偏向加速。
+- **M7 改裝車庫**　先填暱稱，再點「改裝車庫」。八位車手各有一項專長，極速相同。共六種車色、三種套件及六項成就。完賽得 10 枚金幣，競賽前三名再得 10、6、3 枚。金幣只能解鎖外觀。試駕與自動驗證不計獎勵。收藏依暱稱存在目前的瀏覽器，同名共用紀錄，空白使用「訪客」。清除網站資料會清除收藏。
+- **M8 校園景觀**　在「設定與說明 → 校園天候」選清晨、晴天、黃昏、夜晚或雨天。比賽時點上方天候按鈕可切換。天候只影響畫面。新增操場加油團、校園指示牌、花圃、旗幟和起終點裝飾，均不增加碰撞物。
+- **M9 預定開發多人連線**　目前四車賽由一位玩家和三位電腦車手參賽。
+
+執行 `node tools/verify-season.mjs` 可檢查道具預警與反彈、車手特性、金幣與成就、場景及遮雨判斷。
+
+**[全校盃・四樓舞台衝線](https://upsky0210.github.io/xikou-kart/campus/index.html?style=block&drive=1&track=campus-final)** 位於「選擇賽道」最上方。這場獨立的四車賽從操場經中庭與地下室，沿坡道到二、三、四樓，在活動中心舞台衝線。共 50 個檢查點，使用獨立的操控與比賽設定。全校大巡迴則是 52 個檢查點的地面環線。
+
+M5.6 的四條環線可分別調整對手難度和回正輔助。直線巡航基準為輕鬆 8.8、標準 10.2、挑戰 12 公尺／秒，領先超過 1.5 秒的對手會依最近共同光門的秒差適度降速。低畫質會簡化所有對手，其他畫質依距離切換模型。玩家車手保留完整造型。
+
+**[走廊中庭正式賽道](https://upsky0210.github.io/xikou-kart/play.html?track=courtyard&laps=1)**：約 302 公尺，使用完整原校園場景，穿過西側穿堂、走廊與中庭，再由南側坡道回操場。支援一圈／兩圈、自由試駕、安全重置、獨立排行及個人最佳幽靈。走廊與坡道不限速、跟車鏡頭降低到天花板下；橘貓與米格魯已採用確認後的連續立體臉型。可在選單切換四條環線或進入全校盃。
 
 **[早期獨立造型與灰盒樣本](https://upsky0210.github.io/xikou-kart/lab.html)**仍保留供比較；完整校園整合版請使用上方正式賽道入口。
 
-四車競賽可與三台電腦車同場起跑，即時顯示名次與完賽勝負。車輛彼此不互撞，避免窄道堵塞；仍會碰撞校園牆面。另保留個人計時與自由試駕。
+四車競賽可與三台電腦車同場起跑，即時顯示名次與完賽勝負。追撞會影響車速，擦撞會輕微偏轉。個人幽靈車不參與碰撞。另保留個人計時與自由試駕。
 
 2026-11-01 再次提高 AI 直線速度、出彎加速與持續轉彎速度，保留提前煞車與寬路超車。標準／挑戰的大巡迴兩圈約再縮短 12%／13%；四賽道三難度共 36 台次兩圈驗證均零碰撞、漏點、重置。已實作下方 8 種校園道具競賽，保留[10 種候選規劃](docs/校園道具規劃-2026-11-01.md)。
 
@@ -24,9 +39,9 @@
 
 新增 [橘貓高精細樣本](https://upsky0210.github.io/xikou-kart/cat-study.html)：可拖曳旋轉、臉部特寫、全車／背面，以及切換現有造型比較。獨立展示保留新舊比較；高精細造型已套用所有比賽車手。
 
-操場＋走廊中庭賽道已移除人工賽道護欄與其碰撞，保留原校園牆面與坡道側面。車隊目前為橘貓、長頸鹿、無尾熊、米格魯、浣熊、寶馬、羊妹、山豬。
+走廊中庭賽道已移除人工賽道護欄與其碰撞，保留原校園牆面與坡道側面。車隊目前為橘貓、長頸鹿、無尾熊、米格魯、浣熊、寶馬、羊妹、山豬。
 
-新增「全校＋操場＋走廊中庭」大巡迴，將兩條完整路線從西側通道串聯，依光門順序完成全程。電腦車可選輕鬆／標準／挑戰，依前方彎道提早煞車、直線恢復速度。
+新增「全校大巡迴」，將兩條完整路線從西側通道串聯，依光門順序完成全程。電腦車可選輕鬆／標準／挑戰，依前方彎道提早煞車、直線恢復速度。
 
 
 ## 校園道具競賽（2026-11-01）
@@ -53,7 +68,7 @@
 ## 怎麼玩
 
 1. 選擇橘貓、長頸鹿、無尾熊、米格魯、浣熊、寶馬、羊妹或山豬。
-2. 選擇「操場＋走廊中庭」、「操場環線」或「全校＋操場」，再選一圈／兩圈。
+2. 選擇「操場環線」、「走廊中庭」、「校園巡迴」或「全校大巡迴」，再選一圈／兩圈。
 3. 填寫暱稱並開始，依序通過光門，挑戰自己的最佳紀錄。
 
 | 操作 | 按鍵 |
@@ -76,7 +91,7 @@ Chromebook／平板請在開始畫面的「操作方式」選擇「螢幕按鈕�
 ## 內容
 
 - 八位原創程式幾何 3D 動物車手，性能相同、車色不同。
-- 操場環線約 168 公尺；全校＋操場約 557 公尺、24 個順序檢查點。
+- 操場環線約 168 公尺；走廊中庭約 302 公尺，校園巡迴約 557 公尺，全校大巡迴約 860 公尺。
 - 加速帶、甩尾集氣、跟車鏡頭、碰撞、迷你地圖及安全重置。
 - 本機前五名與個人最佳幽靈車，依暱稱、路線及圈數分開。
 - 紀錄保存在目前瀏覽器，沒有帳號、雲端同步或多人連線。
@@ -138,3 +153,9 @@ git push origin main
 Edit `site/race-features-config.js` for per-rank item weights, wrong-way angle/duration thresholds, final-lap banner duration, and rocket start windows/multipliers. Weights are relative and zero disables an item for that rank. Player and AI draw from the same table at pickup time. Rocket starts apply only to the player; AI retains its existing start behavior. Normal driving and record schemas remain unchanged.
 
 Run `node tools/verify-items.mjs` and `node tools/verify-race-features.mjs`. The latter checks real route simulation laps and two-second player physics curves. In `?qa=1`, use the reverse/correct direction buttons for visual verification. Browser proof images are in `tools/evidence/`.
+
+## 四樓全校盃驗證
+
+- 在專案根目錄執行 `node tools/verify-campus-final.mjs`。預設讀取專案內的 `tools/fixtures/campus-final-world.json.gz`，包含從全校盃場景匯出的 3,128 個碰撞箱與 8,275 面牆。也可傳入新的碰撞 JSON 或 gzip 路徑作第一個參數。
+- 瀏覽器驗證使用 Node.js 22.4 以上版本。以 `python -m http.server 5184 --bind 127.0.0.1 --directory site` 提供本機預覽，使用獨立的 Chromium 測試設定檔和僅限本機的偵錯埠 9341。可用環境變數 `KART_PREVIEW` 和 `KART_CDP` 指定其他本機測試網址。
+- 執行 `node tools/verify-south-b1-browser.mjs ./local-results final` 驗證四車抵達舞台。預設服務未啟動時會顯示 SKIP，並不代表測試通過。設定 `KART_STRICT=1` 可讓缺少服務的情況直接失敗。

@@ -843,6 +843,7 @@ const TIME_KEY = window.KART_M0 ? 'xikou-kart.time' : 'campus-time';
 const TIMES = {
   dawn:  { zh: '清晨', en: 'Dawn',  icon: '🌅', sky: '#f3c7a9', fog: [90, 300],  hemi: ['#ffe0c6', '#b3a392', 1.1],  amb: ['#ffe8d6', 0.42], sun: ['#ffc287', 1.35, [80, 30, 12]],  cloud: ['#ffd8c4', 0.35], dark: 0.15, room: 0.2 },
   noon:  { zh: '中午', en: 'Noon',  icon: '☀️', sky: SKY,       fog: [130, 340], hemi: ['#ffffff', '#c9bfae', 1.35], amb: ['#ffffff', 0.45], sun: ['#fff6e0', 1.6, [-40, 80, 30]],  cloud: ['#ffffff', 0.4],  dark: 0,    room: 0 },
+  rain: { zh: '雨天', en: 'Rain', icon: '🌧️', sky: '#869fb9', fog: [42, 166], hemi: ['#daeaff', '#91a8be', 1.18], amb: ['#d3e8f9', .5], sun: ['#c1d8ec', .72, [-45, 70, 20]], cloud: ['#b4c3cf', .65], dark: .18, room: .25 },
   dusk:  { zh: '傍晚', en: 'Dusk',  icon: '🌇', sky: '#e8916c', fog: [90, 300],  hemi: ['#ffc59e', '#8f7b70', 0.95], amb: ['#ffd3b4', 0.4],  sun: ['#ff9748', 1.45, [-80, 26, 22]], cloud: ['#ffb38e', 0.3],  dark: 0.3,  room: 0.35 },
   night: { zh: '晚上', en: 'Night', icon: '🌙', sky: '#16254a', fog: [90, 300],  hemi: ['#8ea3d8', '#3a3d52', 0.85], amb: ['#a4b6e6', 0.42], sun: ['#c4d4ff', 1.0, [35, 70, -25]], cloud: ['#4a5878', 0.15], dark: 1,    room: 0.8 },
 };
@@ -945,7 +946,7 @@ function announceKartLighting() {
 addEventListener('message',e=>{
   if(!window.KART_M1||e.source!==parent||e.origin!==location.origin||e.data?.source!=='kart-controls')return;
   if(e.data.type==='lightingQuery')announceKartLighting();
-  if(e.data.type==='lighting'&&['noon','night'].includes(e.data.time))setTime(e.data.time);
+  if(e.data.type==='lighting'&&['noon','dusk','night','rain','dawn'].includes(e.data.time))setTime(e.data.time);
 });
 function showTimeMenu(on) { timeMenu.hidden = !on; timeBtn.setAttribute('aria-expanded', String(on)); }
 timeLabel();
@@ -8453,6 +8454,6 @@ if (window.KART_M0) {
   const { initScene } = southTrial
     ? await import('../../south-b1-scene.js?build=20261219-manual10')
     : await import(window.KART_M1 ? '../../drive-scene.js?build=20261102-features1' : '../../m0-scene.js');
-  await initScene({ THREE, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, ground, groundAt, stepLighting:stepTime });
+  await initScene({ THREE, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, ground, groundAt, getWeather:()=>timeKey, stepLighting:stepTime });
   if (southTrial) document.getElementById('loading').remove();
 }

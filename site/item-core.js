@@ -18,12 +18,43 @@ export class ItemRace {
   visible(a,b){return Math.abs(this.floor(a)-this.floor(b))<.45&&this.clearLine({x:a.state.x,z:a.state.z,y:this.floor(a)+.8},{x:b.state.x,z:b.state.z,y:this.floor(b)+.8});}
   emit(type,actor,item,target=null){this.events.push({seq:++this.sequence,time:this.time,type,actor,item,target});if(this.events.length>40)this.events.shift();}
   draw(rank,total){const weights=rank===1&&total>1?ITEM_WEIGHTS.lead:rank===total&&total>1?ITEM_WEIGHTS.last:ITEM_WEIGHTS.middle,sum=this.ids.reduce((n,id)=>n+weights[id],0);let r=this.random()*sum;for(const id of this.ids){r-=weights[id];if(r<0)return id;}return this.ids.at(-1);}
-  rank(a){const live=this.actors,progress=b=>b.race?(b.race.lapTimes.length*b.race.gates.length+b.race.expected):0,p=progress(a);return 1+live.filter(b=>b!==a&&(progress(b)>p||(progress(b)===p&&b.state.distance>a.state.distance))).length;}
+  rank(a){
+    // Match the HUD's next gate distance, so circling a post cannot improve rank.
+    const progress=o=>o.race?(o.race.lapTimes.length*o.race.gates.length+o.race.expected):0;
+    const gap=o=>o.race?distance(o.state,o.race.gates[o.race.expected%o.race.gates.length]):-o.state.distance;
+    return 1+this.actors.filter(b=>b!==a&&(b.race?.phase==='finished'||progress(b)>progress(a)||
+      (progress(b)===progress(a)&&gap(b)<gap(a)))).length;
+  }
+  threat(a){
+    if(!this.active(a)||a.state.itemEffects.immune>0)return null;
+    const s=a.state,here={x:s.x,z:s.z,y:this.floor(a)+.8};
+    for(const p of this.projectiles){
+      if(p.owner===a.id||Math.abs(here.y-p.y)>.45)continue;
+      const dx=s.x-p.x,dz=s.z-p.z,fx=Math.sin(p.yaw),fz=Math.cos(p.yaw);
+      const along=dx*fx+dz*fz;
+      if(along>0&&along<Math.min(p.range,15)&&(Math.abs(dx*fz-dz*fx)<1.2||p.target===a.id)&&this.clearLine(p,here))return p.item;
+    }
+    for(const p of this.traps){
+      if(p.owner===a.id||p.visits.has(a.id)||Math.abs(here.y-.8-p.y)>.35)continue;
+      const dx=p.x-s.x,dz=p.z-s.z,fx=Math.sin(s.yaw),fz=Math.cos(s.yaw);
+      if(dx*fx+dz*fz>0&&Math.abs(dx*fz-dz*fx)<1.4&&distance(p,s)<8&&this.clearLine(here,{...p,y:p.y+.4}))return p.item;
+    }
+    return null;
+  }
   give(id,item,replace=false){const a=this.actor(id);if(!this.active(a)||!this.ids.includes(item)||a.item&&!replace)return false;a.item=item;a.readyAt=this.time+.7+this.random()*.7;a.stats.pickups++;this.emit('pickup',id,item);return true;}
   hit(owner,id,item){
     const a=this.actor(id),damage=DAMAGE[item];if(!this.active(a)||!damage||owner===id)return false;const e=a.state.itemEffects;
     if(e.immune>0)return false;
-    if(e.shield>0){e.shield=0;e.immune=.5;a.stats.blocks++;this.emit('block',id,item,owner);return false;}
+    if(e.shield>0){
+      const from=this.actor(owner);
+      e.shield=0;e.immune=.5;a.stats.blocks++;this.emit('block',id,item,owner);
+      // A precisely timed shield reflects a direct shot once. Immunity prevents loops.
+      if(this.time<=a.counterUntil&&['chalk','plane'].includes(item)&&this.active(from)&&
+        distance(a.state,from.state)<25&&this.visible(a,from)&&this.hit(id,owner,item)){
+        this.emit('counter',id,item,owner);
+      }
+      return false;
+    }
     e.slow=damage.seconds;e.factor=damage.factor;e.water=damage.water??0;e.immune=Math.max(e.slow,e.water)+2;
     if(a.state.speed>0)a.state.speed*=damage.factor;
     a.stats.received++;const from=this.actor(owner);if(from)from.stats.hits++;this.emit('hit',owner,item,id);return true;
@@ -37,7 +68,7 @@ export class ItemRace {
       this.traps.push({...p,y:floor,item,owner:id,born:this.time,until:this.time+5,radius:item==='water'?.8:.75,visits:new Set()});if(this.traps.length>16)this.traps.shift();
     }else if(item==='milk'){
       e.milk=1.8;s.speed=Math.min(a.cfg.maxSpeed*1.25,Math.max(0,s.speed)+2);s.itemBoostCount=(s.itemBoostCount??0)+1;
-    }else if(item==='ruler'){e.shield=4;
+    }else if(item==='ruler'){e.shield=4;a.counterUntil=this.time+.85;
     }else if(item==='eraser'){e.water=0;e.slow=0;e.factor=1;e.immune=Math.max(e.immune,1.2);this.emit('clean',id,item);
     }else if(item==='bell'){
       for(const b of this.actors)if(b!==a&&this.active(b)&&distance(s,b.state)<4&&this.visible(a,b))this.emit('warning',id,item,b.id);
@@ -94,6 +125,6 @@ export class ItemRace {
     this.traps=this.traps.filter(p=>p.until>this.time);
     const pending=[];for(const wave of this.waves){if(this.time<wave.at){pending.push(wave);continue;}const owner=this.actor(wave.owner);for(const a of this.actors){if(a===owner||!this.active(a)||Math.abs(this.floor(a)-wave.y)>.45||distance(a.state,wave)>4)continue;if(this.clearLine({x:wave.x,z:wave.z,y:wave.y+.8},{x:a.state.x,z:a.state.z,y:this.floor(a)+.8}))this.hit(wave.owner,a.id,'bell');}}this.waves=pending;
   }
-  snapshot(id){const a=this.actor(id);return a?{enabled:true,count:this.ids.length,held:a.item,effects:{...a.state.itemEffects},stats:{...a.stats},boxes:this.boxes.map(b=>({id:b.id,x:b.x,z:b.z,ready:(a.pickups.get(b.id)??0)<=this.time})),events:this.events.filter(e=>e.actor===id||e.target===id).slice(-8)}:null;}
+  snapshot(id){const a=this.actor(id);return a?{enabled:true,count:this.ids.length,held:a.item,threat:this.threat(a),effects:{...a.state.itemEffects},stats:{...a.stats},boxes:this.boxes.map(b=>({id:b.id,x:b.x,z:b.z,ready:(a.pickups.get(b.id)??0)<=this.time})),events:this.events.filter(e=>e.actor===id||e.target===id).slice(-8)}:null;}
   stop(){this.running=false;this.projectiles=[];this.traps=[];this.waves=[];}
 }

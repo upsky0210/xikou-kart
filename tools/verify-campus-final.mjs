@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
+import { gunzipSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
 import { createTrial } from '../site/south-b1-route.js';
 import { campusDriver, createCampusFleet } from '../site/campus-fleet.js';
 import * as outdoor from '../site/outdoor-route.js';
 import * as upper from '../site/upper-route.js';
 
-const { boxes, walls } = JSON.parse(readFileSync(process.argv[2] ?? '../../planning/full-campus/acceptance/world.json', 'utf8'));
+const source=process.argv[2] ?? new URL('./fixtures/campus-final-world.json.gz',import.meta.url);
+const bytes=readFileSync(source);
+const json=String(source).endsWith('.gz')?gunzipSync(bytes):bytes;
+const { boxes, walls }=JSON.parse(json.toString('utf8'));
 const player = createTrial(boxes, upper, walls, { outdoor, stopAtFinish: true });
 const rivals = [1, 2, 3].map(spawn => ({
   trial: createTrial(boxes, upper, walls, { outdoor, spawn, stopAtFinish: true, spatial: player.spatial }),

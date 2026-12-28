@@ -4,7 +4,7 @@ import { createRouteDriver } from './route-driver.js?build=20261102-features1';
 import { getDifficulty } from './difficulty-config.js?build=20261102-features1';
 
 // A physical driver: walls, gates and countdown use the same rules as the player.
-// Cars do not collide with each other, so a narrow corridor cannot be blocked.
+// Pair contacts are handled once per tick by the race scene.
 export class Opponent {
   constructor({gates,laps,grid,bounds,cfg,route,index=0,difficulty='normal'}) {
     const g=gates[0],offset=6+index*1.5;

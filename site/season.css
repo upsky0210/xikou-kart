@@ -1,0 +1,68 @@
+/* Racing feedback */
+.item-art{display:block;overflow:hidden}
+.itemReel,.itemReel svg{display:block;width:100%;height:100%}
+.item-controls .item-name{font-size:16px;font-weight:900}
+.item-controls .item-key,.item-controls .item-effect{font-size:14px;font-weight:800}
+#itemAlert{position:fixed;top:26%;left:50%;transform:translateX(-50%);background:#982726;color:white;border:2px solid #fff3a9;font-size:20px;font-weight:900;padding:7px 14px;border-radius:14px;z-index:7;pointer-events:none;white-space:nowrap}
+@media(max-width:600px),(max-height:550px){
+ #itemAlert{top:32%;font-size:16px}
+ .item-controls .item-key{font-size:12px}
+ .item-controls .item-name{font-size:14px}
+}
+/* Garage */
+#startScreen #garageBox{width:min(740px,95vw);padding:clamp(12px,2vw,24px);background:#fffdf6}
+#workshop{font-size:17px}
+#workshop :is(.wallet,.tuning){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-radius:14px;padding:11px 16px}
+.wallet{color:white;background:#103543}
+.wallet b{color:#ffdd58;font-size:21px}
+#workshop .tuning{background:#dbf2eb;color:#005852}
+#workshop h3{font-size:20px;margin:0}
+#workshop h4{font-size:19px;margin:16px 0 8px}
+#workshop :is(#drivers,#paints,#styles,#badges){display:grid;gap:8px;grid-template-columns:repeat(3,1fr)}
+#workshop #drivers{grid-template-columns:repeat(4,1fr);margin:10px 0}
+#startScreen #workshop :is(button,#badges span){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-height:54px;padding:7px 4px;background:#ecf0ed;border:2px solid transparent;border-radius:12px;text-align:center;line-height:1.25}
+#workshop img{width:44px;height:44px;object-fit:contain}
+#startScreen #workshop :is(#drivers,#paints,#styles) button[aria-pressed=true]{color:#064637;border-color:#007563;background:#d9f7e8}
+#startScreen #workshop :is(#drivers,#paints,#styles) button:hover{border-color:#087867}
+#workshop button i{width:19px;height:19px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+#workshop small{width:100%;font-size:15px;color:#31525b}
+#startScreen #workshop button#applyLook{background:#ffda43;font-size:20px;width:100%}
+#workshop :is(#shopNote,#saveNote){margin:11px 0;line-height:1.5}
+#startScreen #workshop #badges .earned{color:#734208;background:#ffeaba}
+#prize:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;background:#ffea99;color:#503813;padding:4px 12px;font-size:18px;font-weight:900;margin:8px 0}
+#prize img{width:48px;height:48px;object-fit:contain}
+@media(max-width:550px){
+ #workshop{font-size:16px}
+ #workshop #drivers button{flex-direction:column;font-size:15px}
+ #workshop img{width:34px;height:34px}
+ #workshop :is(#drivers,#paints,#styles,#badges){gap:4px}
+ #workshop #badges{grid-template-columns:1fr 1fr}
+ #workshop small{font-size:14px}
+ #startScreen .crew button#moreGarage{font-size:16px;padding:8px}
+}
+
+
+
+#helpScreen .item-guide{display:grid;grid-template-columns:1fr;gap:7px;padding:0}
+#helpScreen .item-guide p{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#e4f4f0;border-radius:12px;margin:0;text-align:left}
+.item-guide svg{flex:0 0 48px;width:48px;height:48px}
+#useItem .item-key{font-size:12px;line-height:1.15}
+#useItem .item-name{line-height:1.2}
+@media(max-width:600px){
+ .item-controls{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 306px);width:120px;right:8px}
+ body.items-mode.touch-preview #reset{left:12px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 90px)}
+ .item-controls #useItem{grid-template-columns:40px 1fr;grid-template-rows:1fr auto}
+ .item-controls .item-art{width:40px;height:40px}
+ .item-controls .item-key{grid-column:1/-1}
+ .item-controls .item-effect{font-size:13px}
+}
+
+#helpScreen .item-guide p span{font-size:17px;line-height:1.5}
+@media(max-height:720px) and (orientation:portrait){
+ body.items-mode .item-controls{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 148px)}
+ body.items-mode .map-panel{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 270px);width:88px}
+}
+@media(max-height:550px) and (orientation:landscape){
+ body.items-mode.touch-preview #reset{left:calc(max(15px,env(safe-area-inset-left)) + 153px);bottom:106px}
+ body.items-mode .item-controls{right:auto;left:max(12px,env(safe-area-inset-left));bottom:96px}
+}

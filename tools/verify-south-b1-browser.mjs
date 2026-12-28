@@ -9,6 +9,18 @@ const output = resolve(process.argv[2] ?? '../../planning/south-b1');
 const mode = process.argv[3] ?? 'drive';
 const stage = ['stage', 'open-rooms'].includes(mode);
 const joined = stage || ['north', 'table-perf'].includes(mode);
+// A missing developer server is optional. Explicit endpoints and CI strict mode must work.
+for(const [name,url] of [['KART_PREVIEW',preview+'/campus/index.html'],['KART_CDP',debug+'/json/version']]){
+  try{
+    const response=await fetch(url,{signal:AbortSignal.timeout(4000)});
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    if(name==='KART_CDP'&&!(await response.json()).Browser)throw new Error('Missing browser metadata');
+  }catch(error){
+    if(process.env[name]||process.env.KART_STRICT==='1'||error.cause?.code!=='ECONNREFUSED')throw error;
+    console.log('SKIP browser verification: '+name+' unavailable at '+url+'. See README for local setup.');
+    process.exit(0);
+  }
+}
 await mkdir(output, { recursive: true });
 const tab = await (await fetch(debug + '/json/new?about:blank', { method: 'PUT' })).json();
 const socket = new WebSocket(tab.webSocketDebuggerUrl);

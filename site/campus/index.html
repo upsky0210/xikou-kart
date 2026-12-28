@@ -951,8 +951,10 @@
     const panel = document.getElementById('loading') || document.createElement('div');
     panel.id = 'loading';
     const message = document.createElement('div');
-    message.textContent = '校園啟動失敗。' + (/WebGL/i.test(error.message)
-      ? '無法啟動 WebGL，請用 Chrome 或 Edge 開啟。' : error.message);
+    const webgl = /webgl/i.test(String(error));
+    if(parent!==window)parent.postMessage({source:'kart-drive',type:'loadFailed',webgl},location.origin);
+    message.style.cssText='padding:20px;max-width:32em;line-height:1.6;font-size:17px;overflow-wrap:anywhere';
+    message.textContent = webgl ? '無法顯示 3D 校園。請開啟瀏覽器的圖形加速，重新啟動瀏覽器後再試。' : '校園載入失敗，請確認網路連線後再試。';
     const retry = document.createElement('button');
     retry.textContent = '重新載入';
     retry.onclick = () => location.reload();

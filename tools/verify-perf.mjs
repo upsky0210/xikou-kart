@@ -22,7 +22,7 @@ perf.begin(2000,20,true);sim.advance(2);ai.simulation.advance(3);perf.quality(1.
 perf.begin(3000,500,false);perf.end(3000);perf.begin(4000,500,true);perf.end(4000);assert.equal(messages.at(-1).measurement.frames,1);
 control('stop');perf.begin(5000,16,true);perf.end(5000);assert.equal(messages.at(-1).measurement.frames,1);assert.equal(sim.advance(9),9);
 control('start');session={id:'two',phase:'racing',mode:'duel'};perf.begin(6000,16,true);perf.end(6000);assert.equal(messages.at(-1).measuring,false);assert.equal(messages.at(-1).session.id,'one');
-const scene=fs.readFileSync(new URL('../site/drive-scene.js',import.meta.url),'utf8');assert.match(scene,/get\('perf'\)==='1'[\s\S]*import\('\.\/perf-scene/);assert.match(fs.readFileSync(new URL('../site/play.html',import.meta.url),'utf8'),/q.get\('perf'\)==='1'/);
+const scene=fs.readFileSync(new URL('../site/drive-scene.js',import.meta.url),'utf8');assert.match(scene,/get\('perf'\)==='1'[\s\S]*import\('\.\/perf-scene/);assert.match(fs.readFileSync(new URL('../site/race-ui.js',import.meta.url),'utf8'),/q.get\('perf'\)==='1'/);
 console.log('PASS per-car steps, discarded menu/pause boundary frames, stop/freeze, session isolation, GPU fallback and opt-in module gate');
 
 const {cameraCandidates,qualityRatio}=await import('../site/render-budget.js');
@@ -44,3 +44,23 @@ assert.equal(nearby({x:1,z:-1},7.01),boxes);
 assert.deepEqual(['low','medium','high','auto'].map(mode=>qualityRatio(mode,2)),[.7,.9,1.5,1.5]);
 assert.equal(qualityRatio('high',1),1);
 console.log('PASS M3 camera grid boundaries, long-ray fallback and quality limits');
+
+import * as T from '../site/campus/vendor/three/build/three.module.js';
+import {RACERS} from '../site/racer-catalog.js';
+import {buildRival} from '../site/rival-detail.js';
+let maxTriangles=0;
+for(const {id} of RACERS){
+  const model=buildRival(T,id,true);
+  model.detail(0,'low',.7);
+  model.detail(60**2,'high',1.5);
+  model.detail(0,'auto',.65);
+  assert.equal(model.car.children.length,1);
+  const mesh=model.car.children[0];
+  assert.ok(mesh.visible&&mesh.isMesh);
+  const g=mesh.geometry;
+  assert.equal(g.getAttribute('color').count,g.getAttribute('position').count);
+  assert.ok(g.getAttribute('normal').array.every(Number.isFinite));
+  maxTriangles=Math.max(maxTriangles,g.index.count/3);
+}
+assert.ok(maxTriangles<3500);
+console.log('PASS compact rival rendering, max triangles:',maxTriangles);

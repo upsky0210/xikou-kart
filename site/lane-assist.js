@@ -19,6 +19,7 @@ function prepareBends(segments){
   for(let i=0;i<n;i++){
     const a=segments[i];
     const bend=Math.abs(wrap(heading(i,1.5)-heading(i,-1.5)));
+    a.bend=bend;
     a.limit=bend>.49?clamp(4.6/bend,4.35,9.3):Infinity;
     a.lead=wrap(heading(i,1.25)-a.yaw);
   }
@@ -53,17 +54,35 @@ function prepareBends(segments){
 // Do not follow a different branch of the course at a crossing.
 export function createLaneAssist(route){
   const points=route.points.map(world);
+  let metres=0;
   const segments=points.slice(0,-1).map(([x,z],i)=>{
     const [nx,nz]=points[i+1],dx=nx-x,dz=nz-z;
     const length=Math.hypot(dx,dz);
-    return {x,z,dx:dx/(length||1),dz:dz/(length||1),length,speed:Infinity,lead:0,yaw:Math.atan2(dx,dz),
+    const start=metres;metres+=length;
+    return {x,z,start,dx:dx/(length||1),dz:dz/(length||1),length,speed:Infinity,lead:0,yaw:Math.atan2(dx,dz),
       halfWidth:roadWidthAt(route,route.points[i])/2};
   });
   if(route.closed)prepareBends(segments);
+  // Restrict projection to this gate span, including at route crossings.
+  function locate(s,expected){
+    if(!expected)return {along:0,road:segments[0],best:0,offset:0};
+    const start=route.checkpoints[expected-1],end=route.checkpoints[expected]??segments.length;
+    let best=Infinity,offset=0,road,along=0;
+    for(let i=start;i<end;i++){
+      const a=segments[i];
+      if(!a.length)continue;
+      const x=s.x-a.x,z=s.z-a.z;
+      const t=Math.max(0,Math.min(a.length,x*a.dx+z*a.dz));
+      const d=(x-t*a.dx)**2+(z-t*a.dz)**2;
+      if(d<best){best=d;road=a;along=a.start+t;offset=x*a.dz-z*a.dx;}
+    }
+    return {best,offset,road,along};
+  }
   const duration=.85;
   let remaining=0;
   function reset(){remaining=0;}
-  function update(s,keys,expected,dt){
+  function update(s,keys,expected,dt,level='standard'){
+    const rookie=level==='rookie';
     // raceInput passes a manual input sample; never carry an old speed cap.
     keys.assistSpeed=Infinity;
     if(!expected||s.speed<3||keys.brake||keys.handbrake||s.collisionPulse>0){
@@ -71,35 +90,26 @@ export function createLaneAssist(route){
     }
     // Arm on handbrake release too, without applying yaw during a slide.
     if(s.drifting){remaining=duration;return 0;}
-    const start=route.checkpoints[expected-1],end=route.checkpoints[expected]??segments.length;
-    let best=Infinity,offset=0,road;
-    for(let i=start;i<end;i++){
-      const a=segments[i];
-      if(!a.length)continue;
-      const x=s.x-a.x,z=s.z-a.z;
-      const t=Math.max(0,Math.min(a.length,x*a.dx+z*a.dz));
-      const d=(x-t*a.dx)**2+(z-t*a.dz)**2;
-      if(d<best){best=d;road=a;offset=x*a.dz-z*a.dx;}
-    }
+    const {best,offset,road}=locate(s,expected);
     if(!road||best>road.halfWidth**2){reset();return 0;}
     const angle=wrap(road.yaw-s.yaw);
     if(Math.abs(angle)>.78){reset();return 0;}
-    keys.assistSpeed=road.speed;
+    keys.assistSpeed=rookie?Math.max(3.9,road.speed*.89):road.speed;
     if(keys.left||keys.right){
-      remaining=(!!keys.left !== !!keys.right) ? duration : 0;
+      remaining=(!!keys.left !== !!keys.right) ? (rookie?1.15:duration) : 0;
       return 0;
     }
     if(remaining<=0)return 0;
     remaining-=dt;
     // Bias toward the lane only near its edge. Look slightly into the next
     // bend so the old tangent does not fight an upcoming change of direction.
-    const edge=clamp((Math.abs(offset)/road.halfWidth-.45)/.5,0,1);
-    const target=angle+clamp(road.lead*.55,-.2,.2)-Math.sign(offset)*edge*.23;
+    const edge=clamp((Math.abs(offset)/road.halfWidth-(rookie?.25:.45))/.5,0,1);
+    const target=angle+clamp(road.lead*.55,-.2,.2)-Math.sign(offset)*edge*(rookie?.32:.23);
     if(Math.abs(target)<.012)return 0;
     const gain=target*offset<0?9:6;
-    const limit=Math.min(1.35,.85+s.speed*.05);
+    const limit=rookie?1.55:Math.min(1.35,.85+s.speed*.05);
     const fade=clamp(remaining/.18,0,1);
     return clamp(target*gain,-limit,limit)*fade;
   }
-  return {reset,update};
+  return {reset,update,locate,segments,metres};
 }

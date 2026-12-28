@@ -46,6 +46,7 @@ export async function initScene(api) {
   const { THREE: T, scene, renderer, camera, orbit } = api;
   const params = new URLSearchParams(window.location.search);
   const full = params.get('track') === 'campus-final';
+  if(full)document.title='溪口全校盃 · 四樓舞台衝線';
   const manual = full && params.get('assist') === '0';
   const stage = full || params.get('track') === 'campus-stage';
   const joined = stage || params.get('track') === 'campus-b1';
@@ -127,7 +128,7 @@ export async function initScene(api) {
   ui.id = 'south-trial';
   ui.innerHTML = `
     <header class="trial-status">
-      <h1>溪口全校盃・${stage ? '舞台衝線' : joined ? '南北地下室' : '南側地下室'}</h1>
+      <h1>溪口全校盃・${stage ? '四樓舞台衝線' : joined ? '南北地下室' : '南側地下室'}</h1>
       <p id="trial-location"></p>
       <p id="trial-progress" role="status"></p>
       ${full ? '<p id="trial-rank"></p><p id="trial-time"></p><ol id="trial-results" hidden aria-label="完賽名次"></ol>' : ''}
@@ -394,7 +395,7 @@ export async function initScene(api) {
     setText(location, outdoor?.outdoorSurface(state.surface)?.label ??
       north?.northSurface(state.surface)?.label ?? names[SURFACES.findIndex(s => s.id === state.surface)]);
     const count = trial.gates.length - initialPassed;
-    const next = trial.complete ? `完成 ${count}／${count} · ${stage ? '舞台衝線' : '已回到一樓'}` :
+    const next = trial.complete ? `完成 ${count}／${count} · ${stage ? '四樓舞台衝線' : '已回到一樓'}` :
       `${trial.passed - initialPassed}／${count} · 前往${trial.gates[trial.passed].label}`;
     setText(progress, next);
     setText(speed, `${Math.round(Math.abs(state.speed) * 3.6)} km/h`);

@@ -41,7 +41,7 @@ export const ROUTES = {
     notes: ['約 168 公尺，路寬 4 公尺', '地面環線；不需進入抬高的一樓', '起終點移至操場北側，校門保留為校園地標'],
   },
   campus: {
-    id:'campus',label:'B · 全校＋操場',short:'全校＋操場',status:'可比賽',color:'#eaa239',width:2.4,closed:true,
+    id:'campus',label:'B · 校園巡迴',short:'校園巡迴',status:'可比賽',color:'#eaa239',width:2.4,closed:true,
     points:campusLoop(),checkpoints:Array.from({length:24},(_,i)=>i*20),
     description:'校園北側、操場雙直道與大彎、游泳館南側及校門串聯的環線。西側窄道請提早減速。',
     notes:['全校賽專用附屬設施配置，主要校舍保留','通過北側、東側、操場南側、校門與停車區','西側拱門與停車通道為減速區'],
@@ -56,7 +56,7 @@ function grandTour(){
   const points=[...outer.slice(0,a),...inner.slice(b),...inner.slice(0,b),...outer.slice(a)];
   // Gate 49 is beside a parking canopy. Restart half a metre to the right
   // of its centre so a straight launch clears the first post.
-  return{id:'grand',courtyardRange:[a,a+inner.length],resetRight:{48:.5},label:'D · 全校大巡迴',short:'全校＋操場＋走廊中庭',status:'可比賽',color:'#b49bdb',width:2.4,closed:true,points,checkpoints:Array.from({length:52},(_,i)=>Math.floor(i*(points.length-1)/52)),description:'全校外圈、操場、走廊與中庭連成一場完整賽事，依序通過光門。',notes:['全程約 860 公尺','西側通道串聯完整中庭與校園環線','部分路段會再次經過，請跟隨下一個光門']};
+  return{id:'grand',courtyardRange:[a,a+inner.length],resetRight:{48:.5},label:'D · 全校大巡迴',short:'全校大巡迴',status:'可比賽',color:'#b49bdb',width:2.4,closed:true,points,checkpoints:Array.from({length:52},(_,i)=>Math.floor(i*(points.length-1)/52)),description:'全校外圈、操場、走廊與中庭連成一場完整賽事，依序通過光門。',notes:['全程約 860 公尺','西側通道串聯完整中庭與校園環線','部分路段會再次經過，請跟隨下一個光門']};
 }
 ROUTES.grand=grandTour();
 

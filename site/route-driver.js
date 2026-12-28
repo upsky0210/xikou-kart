@@ -1,3 +1,4 @@
+import {paceFactor} from './race-pack.js?build=m5';
 import { world,pointAt,lengthMetres,roadWidthAt } from './track-config.js?build=20261102-features1';
 import {contacts} from './drive-core.js?build=20261102-features1';
 import {getDifficulty} from './difficulty-config.js?build=20261102-features1';
@@ -32,6 +33,8 @@ export function createRouteDriver(route,difficulty='normal',trafficOptions=null)
           if(Math.abs(Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw)))>.20)room=0;
         }
         const peers=trafficOptions.traffic?.()??[];
+        const player=peers.find(o=>o.player);
+        trafficOptions.pace=player?paceFactor(race,player.race,difficulty):1;
         const ahead=peers.map(o=>o.state??o).filter(o=>o!==s&&Math.cos(o.yaw-yaw)>.7).map(o=>({s:o,along:(o.x-s.x)*fx+(o.z-s.z)*fz,side:(o.x-centre[0])*fz-(o.z-centre[1])*fx}));
         const leader=ahead.find(o=>o.along>0&&o.along<9&&Math.abs(o.side-lane)<1.5);
         if(leader&&room>.4){
@@ -49,6 +52,8 @@ export function createRouteDriver(route,difficulty='normal',trafficOptions=null)
         }
         trafficOptions.wanted=wanted;trafficOptions.room=room;
       }
+      // Adjust cruising pace only. Never increase corner speeds or warp positions.
+      target=Math.min(target,cfg.speed*pace*trafficOptions.pace*itemSpeedFactor(s));
       const {wanted,room}=trafficOptions;
       const dt=clamp(clock-(trafficOptions.lastClock??clock),0,.05);trafficOptions.lastClock=clock;
       lane+=clamp(wanted-lane,-dt*.7,dt*.7);

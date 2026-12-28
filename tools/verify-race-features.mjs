@@ -25,3 +25,5 @@ for(const id of ['field','campus','courtyard','grand']){
  for(let i=0;i<60*500&&o.race.phase!=='finished';i++){o.advance(1/60);m.update(o.state,o.race,1/60);if(m.warning)warnings++;}
  assert.equal(o.race.phase,'finished');assert.equal(warnings,0,`${id}: false warning frames ${warnings}`);console.log('PASS direction lap',id,o.race.elapsed,warnings);
 }
+await import('./verify-m5.mjs');
+await import('./verify-season.mjs');

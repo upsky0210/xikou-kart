@@ -1,8 +1,8 @@
 // Tune race assistance here. Item weights are relative, not percentages.
 export const ITEM_WEIGHTS={
- lead:{milk:20,chalk:0,water:0,ruler:45,eraser:35,glue:0,plane:0,bell:0},
+ lead:{milk:14,chalk:0,water:0,ruler:56,eraser:30,glue:0,plane:0,bell:0},
  middle:{milk:12,chalk:18,water:18,ruler:8,eraser:8,glue:18,plane:10,bell:8},
- last:{milk:44,chalk:8,water:6,ruler:2,eraser:5,glue:6,plane:20,bell:19},
+ last:{milk:46,chalk:8,water:3,ruler:5,eraser:5,glue:3,plane:20,bell:10},
 };
 export const DIRECTION={angleDegrees:120,angleSeconds:1.5,awaySeconds:2,minAwaySpeed:.5,minSpeed:1,gateRadius:3};
 export const FINAL_LAP={bannerSeconds:2};

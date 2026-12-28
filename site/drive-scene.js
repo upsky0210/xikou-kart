@@ -1,3 +1,8 @@
+import {festival} from './campus-festival.js?build=m8';
+import {driverConfig,dressKart,paints} from './garage-core.js?build=m8';
+import {buildRival} from './rival-detail.js?build=m56';
+import {createPack} from './race-pack.js?build=m5';
+import {racingLine} from './racing-line.js?build=m5';
 import {createLaneAssist} from './lane-assist.js?build=assist1';
 import {standings,flyover} from './race-show.js?build=m43';
 import {cameraCandidates,qualityRatio as ratioFor} from './render-budget.js?build=m3';
@@ -54,11 +59,12 @@ export async function initScene(api){
   function box(parent,w,h,d,x,y,z,color){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}));mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
   const route=ACTIVE_ROUTE;
   const laneAssist=createLaneAssist(route);
-  let assistEnabled=true;
+  const pack=createPack();
+  let assistLevel='standard',lineEnabled=true;
   function raceInput(s){
     const keys=playerDirectionInput(s,input());
-    if(assistEnabled&&race.phase==='racing'){
-      keys.assistYaw=laneAssist.update(s,keys,race.expected,cfg.fixedStep);
+    if(assistLevel!=='expert'&&race.phase==='racing'){
+      keys.assistYaw=laneAssist.update(s,keys,race.expected,cfg.fixedStep,assistLevel);
     }
     return keys;
   }
@@ -75,6 +81,7 @@ export async function initScene(api){
   const count=Math.floor(lengthMetres(route.points)/4),dashes=new T.InstancedMesh(new T.BoxGeometry(.11,.02,1.5),new T.MeshBasicMaterial({color:'#f3d78c'}),count),dummy=new T.Object3D();
   for(let i=0;i<count;i++){const p=pointAt(route.points,i/count),q=pointAt(route.points,i/count+.002),[x,z]=world(p);dummy.position.set(x,heightAt(x,z)+.102,z);const yaw=Math.atan2(q[0]-p[0],q[1]-p[1]),slope=(heightAt(x+Math.sin(yaw)*.1,z+Math.cos(yaw)*.1)-heightAt(x,z))/.1;dummy.rotation.set(-Math.atan(slope),yaw,0,'YXZ');dummy.updateMatrix();dashes.setMatrixAt(i,dummy.matrix);}
   scene.add(dashes);
+  const updateLine=racingLine(T,scene,laneAssist,heightAt);
   const arrowGeometry=new T.BufferGeometry();arrowGeometry.setAttribute('position',new T.Float32BufferAttribute([0,0,.7,-.35,0,-.25,.35,0,-.25],3));arrowGeometry.computeVertexNormals();
   const arrows=new T.InstancedMesh(arrowGeometry,new T.MeshBasicMaterial({color:'#fff5be',side:T.DoubleSide}),12);
   for(let i=0;i<12;i++){const p=pointAt(route.points,(i+.5)/12),q=pointAt(route.points,(i+.5)/12+.003),[x,z]=world(p);dummy.position.set(x,heightAt(x,z)+.13,z);dummy.rotation.set(0,Math.atan2(q[0]-p[0],q[1]-p[1]),0);dummy.scale.set(1,1,1);dummy.updateMatrix();arrows.setMatrixAt(i,dummy.matrix);}
@@ -96,7 +103,8 @@ export async function initScene(api){
   const startStripe=new T.InstancedMesh(new T.BoxGeometry(.34,.02,.5),new T.MeshBasicMaterial({color:'#fff6db'}),8);
   for(let i=0;i<8;i++){dummy.rotation.set(0,0,0);dummy.position.set(sx,.115,sz-1.75+i*.5);dummy.updateMatrix();startStripe.setMatrixAt(i,dummy.matrix);}scene.add(startStripe);
 
-  buildRaceDecor(T,scene,obstacles,walls,staticCameraBoxes);
+  const decor=buildRaceDecor(T,scene,obstacles,walls,staticCameraBoxes);
+  const updateFestival=festival(T,scene,route,obstacles,walls,decor);
   const grid=elevated?new ElevationGrid(obstacles,walls,heightAt):new SpatialGrid(obstacles,walls),spawns=Object.fromEntries(Object.entries(SPAWNS).map(([k,v])=>{const[x,z]=world(v.pixel);return[k,{x,z,yaw:v.yaw}];}));
   if(elevated){spawns.north={...nearestOnCourtyard(...world([675,1100]))};spawns.east={...nearestOnCourtyard(...world([1100,825]))};}
   const itemWorld=ITEMS_ENABLED?new ItemWorld(T,scene):null,clearItemLine=itemBlocker(obstacles,walls);let itemRace=null;
@@ -125,6 +133,11 @@ export async function initScene(api){
   ghostModel.traverse(o=>{if(o.isMesh)o.material=ghostMaterial;});ghostModel.visible=false;scene.add(ghostModel);
   const flames=[];
   for(const x of[-.32,.32]){const flame=new T.Mesh(new T.ConeGeometry(.15,.65,7),new T.MeshBasicMaterial({color:'#ffc45c'}));flame.name='boost-flame';flame.rotation.x=-Math.PI/2;flame.position.set(x,.39,-1.23);car.add(flame);flames.push(flame);}
+  let paint=0,style=0;
+  function customize(){
+    dressKart(T,car,body,profile,paint,style);
+    simulation.cfg=driverConfig(cfg,profile.id);
+  }
   function selectRacer(id,preview=false){
     if(id!==profile.id){
       const old=car;for(const f of flames)old.remove(f);old.removeFromParent();ghostModel.removeFromParent();
@@ -134,6 +147,7 @@ export async function initScene(api){
       ghostModel=car.clone(true);for(const o of [...ghostModel.children])if(o.name==='boost-flame')o.removeFromParent();
       ghostModel.traverse(o=>{if(o.isMesh)o.material=ghostMaterial;});ghostModel.visible=false;scene.add(ghostModel);
     }
+    customize();
     if(preview){garage=true;garageStart=performance.now();previewOrbit=false;}
   }
   const sparkCount=24,spark=new T.InstancedMesh(new T.SphereGeometry(.05,4,3),new T.MeshBasicMaterial({color:'#ffe19a'}),sparkCount),sparkDummy=new T.Object3D();scene.add(spark);spark.visible=false;
@@ -158,7 +172,7 @@ export async function initScene(api){
   function setSpawn(id){if(!spawns[id])return;spawnId=id;safe={...spawns[id]};safeDistance=0;reset(true);}
   async function startSession(nextMode='race',name=sessionName,qa=false,ghost=bestGhost,qaSpeed=7.6,withRival=false,nextDifficulty=difficulty){
     itemRace?.stop();itemRace=null;itemWorld?.attach(null);delete state.itemEffects;
-    trackRecovery.reset();directionMonitor.reset();rocketStart.reset();delete state.rocketRemaining;delete state.rocketOutcome;
+    pack.reset();trackRecovery.reset();directionMonitor.reset();rocketStart.reset();delete state.rocketRemaining;delete state.rocketOutcome;
     difficulty=getDifficulty(nextDifficulty).id;
     duel=!!withRival;opponents=[];for(const model of rivalModels)model.car.visible=false;
     mode=nextMode==='practice'?'practice':'race';sessionName=name;race=null;finishSent=false;qaDriver=null;recorder=null;bestGhost=ITEMS_ENABLED?null:validGhost(ghost,name);previewOrbit=false;garage=false;
@@ -172,7 +186,7 @@ export async function initScene(api){
         for(let i=0;i<3;i++){
           if(rivalModels[i]?.profile.id!==racers[i].id){
             const old=rivalModels[i]?.car;if(old){old.removeFromParent();const gs=new Set(),ms=new Set();old.traverse(o=>{if(o.isMesh){gs.add(o.geometry);ms.add(o.material);}});for(const g of gs)g.dispose();for(const m of ms){m.map?.dispose();m.dispose();}}
-            rivalModels[i]=buildKart(T,racers[i].id);scene.add(rivalModels[i].car);
+            rivalModels[i]=buildRival(T,racers[i].id,qualityMode==='low');scene.add(rivalModels[i].car);
           }
           rivalModels[i].car.visible=true;
           opponents.push(new Opponent({gates,laps:LAPS,grid,bounds,cfg,route,index:i,difficulty}));
@@ -205,10 +219,15 @@ export async function initScene(api){
   addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==location.origin||e.data?.source!=='kart-controls')return;
     const m=e.data;
-    if(m.type==='laneAssist'){assistEnabled=m.enabled===true;laneAssist.reset();}
+    if(m.type==='laneAssist'){
+      assistLevel=['rookie','standard','expert'].includes(m.level)?m.level:'standard';
+      lineEnabled=m.line!==false;
+      laneAssist.reset();
+    }
     if(m.type==='skipIntro'){intro=0;cameraSnap=true;}
     if(m.type==='quality')applyQuality(m.mode);
     if(m.type==='input')remote=playing&&!paused&&race?.phase!=='finished'?m.input:{};
+    if(m.type==='look'&&!playing){paint=m.paint;style=m.style;customize();}
     if(m.type==='racer'&&!playing)selectRacer(m.id,m.preview!==false);
     if(m.type==='start'){selectRacer(m.racer||profile.id);showGhost=m.ghostVisible!==false;startSession(m.mode,m.name,!!m.qa,m.ghost,m.qaSpeed,m.duel,m.difficulty);}
     if(m.type==='useItem'&&playing&&!paused)itemRace?.use('player');
@@ -288,7 +307,7 @@ export async function initScene(api){
   const data=document.createElement('script');data.type='application/json';data.id='drive-world';data.textContent=JSON.stringify(report);document.body.append(data);
   send('ready',{layout:D.layoutVersion,report});
   function tickRace(seconds){
-    const traffic=[{state:{...state},race},...opponents.map(o=>({state:{...o.state},race:o.race}))];
+    const traffic=[{state:{...state},race,player:true},...opponents.map(o=>({state:{...o.state},race:o.race}))];
     for(let i=0;i<opponents.length;i++)opponents[i].advance(seconds,traffic.filter((_,j)=>j!==i+1));
     const previousPhase=race.phase;
     const span=race.advance(seconds);
@@ -303,7 +322,10 @@ export async function initScene(api){
       recorder?.record(finished?race.elapsed:span.fromTime+(span.toTime-span.fromTime)*b,state,false,finished);
       if(finished){state.speed=0;clearInputs();return false;}
     });
-    if(span.driveSeconds>0)directionMonitor.update(state,race,span.driveSeconds);
+    if(span.driveSeconds>0){
+      if(opponents.length&&race.phase==='racing')pack.update([{state,race},...opponents],race.elapsed,heightAt);
+      directionMonitor.update(state,race,span.driveSeconds);
+    }
     itemRace?.update(span.driveSeconds);
   }
   function advanceRace(seconds){
@@ -334,7 +356,9 @@ export async function initScene(api){
     }else simulation.clear();
     itemWorld?.update(playing&&race?.phase!=='finished');
     gateMarkers.forEach((mesh,i)=>{mesh.visible=playing&&mode==='race'&&race?.phase!=='finished'&&i===(race?.expected??0)%gates.length;});
-    for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),fx=Math.sin(r.yaw),fz=Math.cos(r.yaw);rivalModel.car.position.set(r.x,y+.075,r.z);const tilt=groundTilt(heightAt,r.x,r.z,r.yaw);rivalModel.car.rotation.set(tilt.pitch,r.yaw,tilt.roll,'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
+    for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),distanceSq=(r.x-state.x)**2+(r.z-state.z)**2;
+      rivalModel.detail(distanceSq,qualityMode,qualityRatio);
+      rivalModel.car.position.set(r.x,y+.075,r.z);const tilt=groundTilt(heightAt,r.x,r.z,r.yaw);rivalModel.car.rotation.set(tilt.pitch,r.yaw,tilt.roll,'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
     if(elevated){
       const gate=gates[Math.max(0,(race?.expected??0)-1)];
       const controls=state.collisionPulse>0?input():null;
@@ -361,13 +385,17 @@ export async function initScene(api){
     spark.visible=sparkHistory.length>0;for(let i=0;i<sparkCount;i++){const p=sparkHistory[i];sparkDummy.position.set(p?.x??0,.19,p?.z??0);sparkDummy.scale.setScalar(p?Math.max(0,1-(now-p.t)/350):0);sparkDummy.updateMatrix();spark.setMatrixAt(i,sparkDummy.matrix);}spark.instanceMatrix.needsUpdate=true;
     const ghost=playing&&mode==='race'&&race&&bestGhost&&showGhost?ghostPose(bestGhost,race.phase==='countdown'?0:race.elapsed):null;
     ghostModel.visible=!!ghost;if(ghost){ghostModel.position.set(ghost.x,heightAt(ghost.x,ghost.z)+.075,ghost.z);ghostModel.rotation.set(0,ghost.yaw,0,'YXZ');if(elevated){const tilt=groundTilt(heightAt,ghost.x,ghost.z,ghost.yaw);ghostModel.rotation.x=tilt.pitch;ghostModel.rotation.z=tilt.roll;}}
-    body.material.color.set(now<collisionUntil?'#e98758':profile.paint);
+    body.material.color.set(now<collisionUntil?'#e98758':(paints[paint]?.[1]||profile.paint));
     for(const w of wheels){if(w.front)w.pivot.rotation.y=state.steering;w.tire.rotation.x+=state.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}
     steeringWheel.rotation.z=-state.steering;driver.rotation.z=-state.steering*Math.min(1,Math.abs(state.speed)/8)*.12;head.rotation.y=!playing&&garage?Math.sin(now*.0014)*.045:0;
+    const guided=playing&&!paused&&lineEnabled&&race?.phase==='racing'&&!directionMonitor.snapshot().warning;
+    const guide=updateLine(state,race,guided);
+    dashes.visible=arrows.visible=!guided;
     const cameraStarted=perf?.mark();
     if(!playing||intro>0)car.visible=true;
     if(playing&&intro>0)flyover(camera,gates,intro);else if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
     if(perf)perf.endStage('cameraMs',cameraStarted);
+    updateFestival(paused?0:elapsed,state,api.getWeather?.(),insideCorridor,qualityMode==='low'||qualityRatio<=.75);
     api.stepLighting?.(Math.min(elapsed,.1));
     const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);
     // Reduce fill cost on slower devices without changing physics or input rate.
@@ -386,7 +414,7 @@ export async function initScene(api){
     if(elapsed>0)samples.push(elapsed);if(samples.length>180)samples.shift();
     const syncStarted=perf?.mark();
     if(now-lastSend>75){
-      const status={...state,intro,order:opponents.length&&race?order():null,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
+      const status={...state,intro,assistLevel,guide,contact:pack.notice(race?.elapsed),order:opponents.length&&race?order():null,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
       send('state',{state:status});lastSend=now;
       let pre=document.getElementById('drive-state');if(!pre){pre=document.createElement('script');pre.id='drive-state';pre.type='application/json';document.body.append(pre);}pre.textContent=JSON.stringify(status);
     }

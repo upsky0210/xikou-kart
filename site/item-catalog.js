@@ -2,7 +2,7 @@ export const ITEMS=Object.freeze({
   milk:{id:'milk',name:'牛奶瓶',color:'#7bbfef',note:'加速 1.8 秒，直線使用更有效'},
   chalk:{id:'chalk',name:'粉筆',color:'#f2b3bf',note:'向前投擲，命中減速'},
   water:{id:'water',name:'水彩罐',color:'#ab97df',note:'往後灑水彩，讓對手視野暈染'},
-  ruler:{id:'ruler',name:'透明尺',color:'#74d8c0',note:'保護 4 秒，擋掉一次攻擊'},
+  ruler:{id:'ruler',name:'透明尺',color:'#74d8c0',note:'擋一次攻擊，前 0.85 秒可反彈粉筆或紙飛機'},
   eraser:{id:'eraser',name:'橡皮擦',color:'#ef9fb8',note:'擦掉水彩與減速，短暫免疫'},
   glue:{id:'glue',name:'膠水瓶',color:'#edce76',note:'往後留下膠水區，經過會減速'},
   plane:{id:'plane',name:'紙飛機',color:'#9ac9e3',note:'向前追蹤一位對手'},
