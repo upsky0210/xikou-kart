@@ -23,5 +23,9 @@ for p in [*site.glob('*.html'),site/'campus/index.html']:
             raise SystemExit('Missing release badge')
     if p.name=='index.html':
         s=s.replace("'release','local'",f"'release','{version}'")
+    if p==site/'campus/index.html':
+        # The entry uses a dynamic import, so the src/href pass misses it.
+        s,count=re.subn(r"(import\('\./js/app\.js)(?:\?[^']*)?'\)",rf"\1?build={version}')",s)
+        if count!=1:raise SystemExit('Missing campus entry import')
     p.write_text(s,encoding='utf-8')
 print(f'Asset build version: {version}')
