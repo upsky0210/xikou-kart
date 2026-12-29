@@ -1,0 +1,61 @@
+#startScreen #openLan,#lan button{border:0;font:900 18px/1.4 "Microsoft JhengHei",sans-serif;color:#fff;background:#05635b;border-radius:12px;min-height:48px;padding:8px 14px;cursor:pointer}
+#startScreen #openLan{width:100%;margin-bottom:10px}
+#lan{box-sizing:border-box;width:min(540px,94vw);max-height:92dvh;overflow:auto;padding:clamp(14px,3vw,26px);border:none;border-radius:22px;color:#113646;background:#fffdf4;font:800 18px/1.5 "Microsoft JhengHei",sans-serif;touch-action:pan-y}
+#lan::backdrop{background:#092433d9}
+#lan h2{font-size:clamp(21px,4vw,28px);margin:0;letter-spacing:.04em}
+#lan header,#lan li{display:flex;gap:9px;align-items:center;justify-content:space-between}
+#lan header button,#lan li button,#lan [data-do=close],#lan [data-do=lock]{background:#e0eee8;color:#173e4b;font-size:16px}
+#lan :is(input,form button){box-sizing:border-box;width:100%;margin:6px 0 14px}
+#lan input{font:inherit;background:white;border:2px solid #7a999a;border-radius:10px;padding:10px;color:#113646}
+#lan .go{background:#ffdb47;color:#103543}
+#lan button:disabled,#startScreen #openLan:disabled{color:#435d65;background:#c6d4d4}
+#lan button:focus-visible,#openLan:focus-visible{outline:3px solid #f48135}
+#lan ol{padding:0}
+#lan li{padding:8px 10px;background:#eaf3ee;border-radius:10px;margin:6px 0;flex-wrap:wrap}
+#lan li strong{flex:1;overflow-wrap:anywhere}
+#lanRoom button{margin:4px}
+#lanError{color:#a83217}
+#lanError:empty{display:none}
+body.online :is(#pause,#help){display:none}
+#lanLive,#lanActions{position:fixed;z-index:7;font:900 16px/1.4 "Microsoft JhengHei",sans-serif}
+#lanLive{bottom:12px;left:50%;transform:translateX(-50%);max-width:50vw;overflow-wrap:anywhere;background:#113643f0;color:white;border-radius:13px;padding:8px 14px;text-align:center}
+#lanLive b{color:#ffdb47}
+#lanActions{top:67px;right:16px}
+#lanActions button{border:0;border-radius:10px;font:inherit;background:#94381e;color:white;min-height:40px;padding:6px 10px;margin-left:6px}
+#lanActions #lanStop{background:#16505b}
+.online .keyboard-hint{display:none}
+@media(max-width:700px),(max-height:540px){
+ #lanLive div{display:none}
+ #lanLive{white-space:nowrap;font-size:14px;bottom:6px;padding:4px 8px}
+ #lanActions{right:6px;top:50px;font-size:14px}
+ #lanActions button{min-height:34px;padding:5px}
+}
+.raceNo{display:inline-grid;place-items:center;min-width:1.45em;height:1.45em;border:2px solid #092734;border-radius:50%;color:#082431;line-height:1;vertical-align:middle;font-weight:1000}
+#lanLive small{font-size:14px;color:#d5ffff}
+#lanLive div{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:3px}
+#lanLive div span{max-width:12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lanLive div span .raceNo{font-size:14px;display:inline-grid}
+#lanRetry{position:fixed;z-index:15;left:50%;top:22%;transform:translateX(-50%);background:#fff0c4;color:#652209;border:3px solid #ffb958;border-radius:12px;padding:10px 18px;text-align:center;font:900 20px/1.4 "Microsoft JhengHei",sans-serif}
+.lanAgain{display:flex;gap:8px;align-items:start;margin-top:10px}
+.lanAgain>button,.lanAgain details{flex:1}
+#lan .lanAgain details{margin:4px;text-align:center}
+#lan details{border-radius:12px;background:#e5f3ee;margin:8px 0}
+#lan summary{padding:12px;cursor:pointer;color:#064e47}
+.lanPodium{display:flex;gap:6px;align-items:flex-end;justify-content:center;background:linear-gradient(#10334a,#10615a);padding:15px 10px 0;border-radius:15px;text-align:center;color:white}
+.lanPodium article{width:32%;min-width:0;display:grid;justify-items:center}
+.lanPodium article:nth-child(2){order:-1}
+.lanPodium strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lanPodium img{width:clamp(48px,9vw,70px);height:auto}
+.lanPodium b{color:#fff8d7;font-size:clamp(13px,3.9vw,17px)}
+.lanPodium article div{margin-top:6px;padding-top:7px;width:100%;background:#ffda49;color:#143449;border-radius:12px 12px 0 0;height:68px;font-size:clamp(14px,4vw,20px)}
+.lanPodium article:nth-child(2) div{height:45px;background:#e0ecff}
+.lanPodium article:nth-child(3) div{height:28px;background:#ffa86d}
+@media(prefers-reduced-motion:no-preference){
+ .lanPodium article{animation:lanRise .5s ease-out}
+ @keyframes lanRise{from{opacity:.1;transform:translateY(16px)}}
+}
+@media(max-width:700px),(max-height:540px){
+ #lanLive div,#lanLive small{display:none}
+ #lan li{gap:5px;padding:5px;font-size:16px}
+ #lan li img{width:32px;height:auto}
+}

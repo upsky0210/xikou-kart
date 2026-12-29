@@ -19,6 +19,7 @@ export function campusDriver(outdoor, upper, index = 0) {
         const bend = Math.max(Math.abs(angle(future.yaw - here.yaw)),
           Math.abs(angle(path(state.s + 3.6).yaw - here.yaw)));
         pace = 5.55 - 2.45 * Math.min(1, bend / .68);
+        if (outdoor.upperJoin && outside && state.s > outdoor.OUTDOOR_LENGTH - 8) pace = Math.min(pace, 3.6);
       }
       if (fast) {
         const turning = Math.abs(angle(future.yaw - here.yaw));

@@ -41,16 +41,37 @@ export function inUpperOpening({ x, y, z }) {
   });
 }
 
-export function addUpperWorld(T, scene) {
+export function addUpperWorld(T, scene, start = UPPER_START) {
   const group = new T.Group();
   group.name = 'Upper campus and stage trial';
   scene.add(group);
-  const samples = NORTH_SAMPLES.filter(p => p.s >= UPPER_START - 1e-6);
+  const samples = NORTH_SAMPLES.filter(p => p.s >= start - 1e-6);
   const walls = addRibbonGeometry(T, group, samples, {
     omitRoad: p => p.x > GYM.x0 + .22 && ['west-4f', 'gym-4f', 'stage-4f'].includes(p.surface),
     roof: p => p.groundHeight + .42,
     lift: .032,
   });
+  // Follow the grade at both ends of every stripe. A flat decal clips
+  // through the transition between a landing and a steep ramp.
+  const vertices=[];
+  for(const ramp of Object.values(UPPER_RAMPS)){
+    const direction=Math.sign(ramp.end-ramp.start);
+    const centre=samples.find(p=>UPPER_RAMPS[p.surface]===ramp);
+    if(!centre)continue;
+    for(let d=1;d<Math.abs(ramp.end-ramp.start)-.5;d+=1.85){
+      const vertex=(along,side)=>{
+        const x=ramp.start+direction*(d+along);
+        vertices.push(x,slopeHeight(ramp,x)+.082,centre.z+side);
+      };
+      for(const side of [-.82,.82]){
+        vertex(-.32,side);vertex(.18,0);vertex(.43,0);
+        vertex(.43,0);vertex(-.07,side);vertex(-.32,side);
+      }
+    }
+  }
+  const stripes=new T.BufferGeometry();
+  stripes.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  group.add(new T.Mesh(stripes,new T.MeshBasicMaterial({color:'#69f5d4',side:T.DoubleSide})));
   prepareStaticScene(T, group);
   const boxes = [];
   const room = new T.Group();

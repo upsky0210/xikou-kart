@@ -89,11 +89,11 @@ export function createLaneAssist(route){
       reset();return 0;
     }
     // Arm on handbrake release too, without applying yaw during a slide.
-    if(s.drifting){remaining=duration;return 0;}
+    if(s.drifting){remaining=rookie?1.15:duration;return 0;}
     const {best,offset,road}=locate(s,expected);
     if(!road||best>road.halfWidth**2){reset();return 0;}
     const angle=wrap(road.yaw-s.yaw);
-    if(Math.abs(angle)>.78){reset();return 0;}
+    if(Math.abs(angle)>(rookie?1.13:.98)){reset();return 0;}
     keys.assistSpeed=rookie?Math.max(3.9,road.speed*.89):road.speed;
     if(keys.left||keys.right){
       remaining=(!!keys.left !== !!keys.right) ? (rookie?1.15:duration) : 0;
@@ -103,11 +103,19 @@ export function createLaneAssist(route){
     remaining-=dt;
     // Bias toward the lane only near its edge. Look slightly into the next
     // bend so the old tangent does not fight an upcoming change of direction.
-    const edge=clamp((Math.abs(offset)/road.halfWidth-(rookie?.25:.45))/.5,0,1);
-    const target=angle+clamp(road.lead*.55,-.2,.2)-Math.sign(offset)*edge*(rookie?.32:.23);
+    // Anticipate the lateral travel during unwinding. If the kart is already
+    // pointed back into the lane, let the driver complete that correction.
+    const outward=-Math.sin(angle);
+    const projected=offset+outward*Math.min(2.4,s.speed*(rookie?.25:.19));
+    const risk=offset*outward>=0?projected:offset;
+    const edge=clamp((Math.abs(risk)/road.halfWidth-(rookie?.24:.40))/.54,0,1);
+    const target=angle+clamp(road.lead*.55,-.2,.2)-Math.sign(risk)*edge*(rookie?.42:.32);
+    if(edge>.55&&Math.abs(angle)>.22&&offset*outward>=0){
+      keys.assistSpeed=Math.min(keys.assistSpeed,Math.max(4.2,8-5*Math.abs(angle)));
+    }
     if(Math.abs(target)<.012)return 0;
-    const gain=target*offset<0?9:6;
-    const limit=rookie?1.55:Math.min(1.35,.85+s.speed*.05);
+    const gain=target*offset<0?11:8;
+    const limit=rookie?1.95:1.35;
     const fade=clamp(remaining/.18,0,1);
     return clamp(target*gain,-limit,limit)*fade;
   }

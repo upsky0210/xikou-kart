@@ -46,10 +46,14 @@ jobs:
         run: node tools/verify-race-features.mjs
       - name: Check optional M1 perf metrics and unchanged presentation
         run: node tools/verify-perf.mjs
+      - name: Check four-floor climb and original campus cup
+        run: |
+          node tools/verify-climb.mjs
+          node tools/verify-campus-final.mjs
       - name: Check terrain edge and reverse recovery
         run: node tools/verify-recovery.mjs
-      - name: Check four-car stage finish and steering priority
-        run: node tools/verify-campus-final.mjs
+      - name: Check championship and classroom races
+        run: node tools/verify-meet.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload game

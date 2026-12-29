@@ -53,13 +53,14 @@ export async function initScene(api) {
   const { THREE: T, scene, renderer, camera, orbit } = api;
   const params = new URLSearchParams(window.location.search);
   const full = params.get('track') === 'campus-final';
-  if(full)document.title='溪口全校盃 · 四樓舞台衝線';
-  const manual = full && params.get('assist') === '0';
+  const direct = full && params.get('route') === 'climb';
+  if(full)document.title=direct?'溪口卡丁車 · 四樓直達賽':'溪口全校盃 · 四樓舞台衝線';
+  let manual = full && params.get('assist') === '0';
   const stage = full || params.get('track') === 'campus-stage';
   const joined = stage || params.get('track') === 'campus-b1';
   const upperOnly = stage && !full && params.get('start') === 'upper';
   const solo = params.get('mode') === 'solo';
-  const [base, upper, northWorld, upperWorld, outdoor, outdoorWorld, competition] = await Promise.all([
+  const [base, upper, northWorld, upperWorld, approach, outdoorWorld, competition] = await Promise.all([
     joined && import('./north-b1-route.js?build=20261219-manual10'),
     stage && import('./upper-route.js?build=20261219-manual10'),
     joined ? import('./north-b1-world.js?build=20261219-manual10') : null,
@@ -69,14 +70,17 @@ export async function initScene(api) {
     full ? import('./campus-fleet.js?build=20261219-manual10') : null,
   ]);
   const north = upper || base || null;
+  const outdoor = direct ? approach.climbCourse(upper) : approach;
+  const cuts = direct ? [...outdoorWorld.OUTDOOR_CUTS,
+    {x0:-48.15,x1:-44.34,z0:-16.9,z1:34.9,y0:.02,y1:3.62}] : outdoorWorld?.OUTDOOR_CUTS;
   prepareStaticScene(T, scene, full);
-  const indoorCuts = openSouthApproaches(T, scene, outdoorWorld?.OUTDOOR_CUTS,
+  const indoorCuts = openSouthApproaches(T, scene, cuts,
     [...northWorld?.NORTH_CUTS ?? [], ...upperWorld?.UPPER_CUTS ?? []]);
   const updateVisibility = basementVisibility(T, scene, base?.NORTH_HALL);
   // The indoor ramps cross the exterior straights at driver height.
   const indoor = new T.Group();
   scene.add(indoor);
-  const { boxes, markers, group:southGroup } = addSouthWorld(T, indoor, north?.JOIN_X ?? null, full);
+  const { boxes, markers, group:southGroup } = direct ? { boxes: [], markers: [] } : addSouthWorld(T, indoor, north?.JOIN_X ?? null, full);
   const walls = [];
   let exteriorGround,outdoorGroup;
   if (outdoorWorld) {
@@ -86,14 +90,14 @@ export async function initScene(api) {
     exteriorGround.rotation.copy(api.ground.rotation);
     exteriorGround.position.y = api.ground.position.y - .02;
     scene.add(exteriorGround);
-    const prefix = outdoorWorld.addOutdoorWorld(api);
+    const prefix = outdoorWorld.addOutdoorWorld(api, outdoor);
     outdoorGroup=prefix.group;
     boxes.push(...prefix.boxes);
     walls.push(...prefix.walls);
     markers.unshift(...prefix.markers);
   }
-  const northSection=northWorld?.addNorthWorld(T, indoor, stage);
-  for (const section of [northSection, upperWorld?.addUpperWorld(T, indoor)]) {
+  const northSection=direct ? null : northWorld?.addNorthWorld(T, indoor, stage);
+  for (const section of [northSection, upperWorld?.addUpperWorld(T, indoor, outdoor?.upperJoin)]) {
     if (!section) continue;
     boxes.push(...section.boxes);
     markers.push(...section.markers);
@@ -136,9 +140,16 @@ export async function initScene(api) {
     scene.add(model.car);
     return model;
   }
-  const player = addKart('cat');
+  let driver='cat';
+  if (full) {
+    try {
+      const saved=localStorage.getItem('xikou-kart.racer');
+      if (['cat','giraffe','koala','beagle','raccoon','horse','sheep','boar'].includes(saved))driver=saved;
+    } catch {}
+  }
+  const player = addKart(driver);
   const setCoat=coatDetail(player.car);
-  const rivals = full && !solo ? ['beagle', 'raccoon', 'koala'].map((id, i) => ({
+  const rivals = full && !solo ? ['beagle', 'raccoon', 'koala','cat'].filter(id=>id!==driver).slice(0,3).map((id, i) => ({
     trial: createTrial(boxes, north, walls, { stopAtFinish: true, outdoor, spawn: i + 1, spatial: trial.spatial }),
     input: competition.campusDriver(outdoor, north, i + 1), model: addKart(id,true),
   })) : [];
@@ -152,9 +163,13 @@ export async function initScene(api) {
 
   const ui = document.createElement('main');
   ui.id = 'south-trial';
+  ui.classList.toggle('campus-cup',full);
+  const variant = direct ? '&amp;route=climb' : '';
+  const assistMode = manual ? '&amp;assist=0' : '';
+  const guideMode=()=>manual?'（手動轉向）':full?'（放開方向鍵時循線）':'';
   ui.innerHTML = `
     <header class="trial-status">
-      <h1>溪口全校盃・${stage ? '四樓舞台衝線' : joined ? '南北地下室' : '南側地下室'}</h1>
+      <h1>${direct ? '四樓直達賽' : stage ? '全校盃・四樓舞台衝線' : joined ? '南北地下室' : '南側地下室'}</h1>
       <p id="trial-location"></p>
       <p id="trial-progress" role="status"></p>
       ${full ? '<p id="trial-rank"></p><p id="trial-time"></p><ol id="trial-results" hidden aria-label="完賽名次"></ol>' : ''}
@@ -163,24 +178,47 @@ export async function initScene(api) {
     <div class="trial-actions">
       <button type="button" id="trial-reset">回檢查點 <kbd>R</kbd></button>
       <button type="button" id="trial-restart">${full ? '重新起跑' : upperOnly ? '從乙梯重來' : '從丙梯重來'}</button>
-      ${full ? `<a href="?style=block&amp;drive=1&amp;track=campus-final${manual ? '&amp;assist=0' : ''}${solo ? '' : '&amp;mode=solo'}">${solo ? '四車競賽' : '單人試跑'}</a>` : ''}
+      ${full ? `<a id="trial-mode" href="?style=block&amp;drive=1&amp;track=campus-final${variant}${assistMode}${solo ? '' : '&amp;mode=solo'}">${solo ? '四車競賽' : '單人試跑'}</a>
+      <button type="button" id="trial-assist">${manual?'改用循線':'改手動轉向'}</button>` : ''}
       ${stage && !upperOnly && !full ? '<a href="?style=block&amp;drive=1&amp;track=campus-stage&amp;start=upper">從乙梯試駕</a>' : ''}
       ${upperOnly ? '<a href="?style=block&amp;drive=1&amp;track=campus-stage">完整試段</a>' : ''}
-      <a href="../play.html?track=grand">大巡迴</a>
+      <a href="../play.html?track=grand">回主選單</a>
     </div>
-    <p class="trial-guide">沿標線穿過窄門。W／↑ 油門${manual ? '（手動轉向）' : full ? '（放開方向鍵時循線）' : ''} · S／↓ 煞車／倒車 · A D／← → 轉向 · 空白鍵 手煞</p>
+    ${full ? `<div class="cup-route" aria-label="賽程">${['操場','中庭',...(direct?[]:['地下室']),'二樓','三樓','四樓','舞台'].map(x=>'<span>'+x+'</span>').join('')}</div>
+    <div id="cup-cue" role="status"></div>` : ''}
+    <p class="trial-guide">W／↑ 油門<span id="trial-steering">${guideMode()}</span> · S／↓ 煞車／倒車 · A D／← → 轉向 · 空白鍵 手煞</p>
     <div class="trial-touch" aria-label="觸控駕駛">
       <div><button type="button" data-drive="left" aria-label="左轉">◀</button><button type="button" data-drive="right" aria-label="右轉">▶</button></div>
       <div><button type="button" data-drive="brake">煞車</button><button type="button" data-drive="throttle">油門</button></div>
     </div>`;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '../south-b1.css?build=20261117-full';
+  style.href = '../south-b1.css?build=m11';
   document.head.append(style);
   document.body.append(ui);
 
   const input = new InputState();
-  const steeringAssist = full && !manual ? competition.campusDriver(outdoor, north) : null;
+  const pilot = full ? competition.campusDriver(outdoor, north) : null;
+  let steeringAssist = manual ? null : pilot;
+  if (full) {
+    const toggle = ui.querySelector('#trial-assist');
+    toggle.onclick = () => {
+      manual = !manual;
+      trial.setManual(manual);
+      steeringAssist = manual ? null : pilot;
+      toggle.textContent = manual ? '改用循線' : '改手動轉向';
+      ui.querySelector('#trial-steering').textContent = guideMode();
+      const mode = ui.querySelector('#trial-mode');
+      const link = new URL(mode.href), current = new URL(window.location.href);
+      for (const url of [link,current]) {
+        if (manual) url.searchParams.set('assist','0');
+        else url.searchParams.delete('assist');
+      }
+      mode.href = link.href;
+      history.replaceState(history.state,'',current);
+      toggle.blur();
+    };
+  }
   function advanceRace(dt) {
     const controls = { ...input.value(), manual: true };
     // Holding the accelerator follows the marked route through tight turns.
@@ -210,10 +248,11 @@ export async function initScene(api) {
     input.set(event.code, action);
   });
   addEventListener('keyup', event => input.set(event.code, null));
-  const clearButtons=bindDriveButtons(ui,'data-drive',input,()=>{});
+  const clearButtons=bindDriveButtons(ui,'data-drive',input,()=>{},()=>!stage||!trial.complete);
   function clearInput(){input.clear();clearButtons();}
   addEventListener('blur',clearInput);
   document.addEventListener('visibilitychange',clearInput);
+  if (navigator.maxTouchPoints || params.get('controls')==='touch')ui.classList.add('touch-mode');
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -284,8 +323,13 @@ export async function initScene(api) {
         groundHeight: a.groundHeight + (b.groundHeight - a.groundHeight) * t };
     };
   }
-  const outdoorPath = outdoor && smoothPath(outdoor.OUTDOOR_SAMPLES);
-  const indoorPath = north && smoothPath(north.NORTH_SAMPLES);
+  const exterior = outdoor && smoothPath(outdoor.OUTDOOR_SAMPLES);
+  const interior = north && smoothPath(north.NORTH_SAMPLES);
+  // Continue the camera probes across the west ramp instead of resetting the view at the seam.
+  const outdoorPath = direct ? s=>s>outdoor.OUTDOOR_LENGTH ?
+    interior(outdoor.upperJoin+s-outdoor.OUTDOOR_LENGTH) : exterior(s) : exterior;
+  const indoorPath = direct ? s=>s<outdoor.upperJoin ?
+    exterior(outdoor.OUTDOOR_LENGTH+s-outdoor.upperJoin) : interior(s) : interior;
   const priorEye = new T.Vector3();
   const priorView = new T.Quaternion();
   let followYaw;
@@ -305,7 +349,11 @@ export async function initScene(api) {
       return;
     }
     followYaw = undefined;
-    if (state.room) {
+    if (trial.complete && state.surface === 'stage-4f') {
+      // Pull back onto the court for the full stage and both curtains.
+      desired.set(x - 8, y + 1.08, z);
+      target.set(x, y + .7, z);
+    } else if (state.room) {
       const room = state.room;
       const backX = Math.max(room.x0 + .18, Math.min(room.x1 - .18, x - fx * 3.2));
       const backZ = Math.max(room.z0 + .18, Math.min(room.z1 - .18, z - fz * 3.2));
@@ -355,10 +403,51 @@ export async function initScene(api) {
   const rank = ui.querySelector('#trial-rank'), time = ui.querySelector('#trial-time');
   const results = ui.querySelector('#trial-results');
   let shownFinishes = -1;
+  const stops = [...ui.querySelectorAll('.cup-route span')],cue=ui.querySelector('#cup-cue');
+  let lastStop=-1,lastRescue=0,rescueUntil=0;
+  function updateGuide(now) {
+    const surface=state.surface;
+    const upperFloor=north.northSurface(surface)?.floor;
+    let stop=surface==='outdoor-campus'?0:surface.startsWith('outdoor-')?1:
+      surface==='stage-4f'||surface==='stage-ramp'?6:
+      upperFloor==='4F'||surface==='yi-4f-ramp'?5:
+      upperFloor==='3F'||surface==='jia-3f-ramp'?4:
+      upperFloor==='2F'||surface==='yi-2f-ramp'||surface==='yi-1f-return'?3:2;
+    if(direct&&stop>=3)stop--;
+    if(stop!==lastStop){
+      stops.forEach((el,i)=>{el.classList.toggle('past',i<stop);el.classList.toggle('current',i===stop);});
+      lastStop=stop;
+    }
+    if(trial.recoveries!==lastRescue){
+      lastRescue=trial.recoveries;
+      rescueUntil=lastRescue?now+2100:0;
+      snap=true;
+    }
+    let text='';
+    if(trial.complete)text='🏁 四樓舞台完賽';
+    else if(fleet.countdown>0)text=manual?'手動轉向 · 按油門出發':'按住油門 · 放開方向鍵循線';
+    else if(now<rescueUntil)text='已回檢查點 · 繼續加油';
+    else if(state.collisionPulse>0)text='碰到路邊 · 放開方向或倒車';
+    else if(state.s!==undefined){
+      const outside=outdoor.outdoorSurface(surface);
+      const path=outside?outdoorPath:indoorPath;
+      const here=path(state.s),ahead=path(state.s+Math.max(3.4,state.speed*.86));
+      const angle=Math.atan2(Math.sin(ahead.yaw-here.yaw),Math.cos(ahead.yaw-here.yaw));
+      const rise=ahead.groundHeight-state.groundHeight;
+      if(Math.cos(state.yaw-here.yaw)<-.35)text='方向相反 · 請迴轉';
+      else if(Math.abs(angle)>.36)text=angle>0?'↰ 前方左彎':'前方右彎 ↱';
+      else if(rise>.32)text='▲ 上坡 · 穩住方向';
+      else if(rise<-.32)text='▼ 下坡 · 提早減速';
+      else if(here.groundHeight>11.8&&surface==='gym-4f')text='直行上舞台';
+    }
+    if(!text&&state.speed===0&&!manual)text='按住油門自動循線';
+    setText(cue,text);cue.hidden=!text;
+  }
   const names = ['1F・丙梯側', '丙梯側・下坡', 'B1・丙梯側', 'B1・交通安全教室', 'B1・丁梯側', '丁梯側・上坡', '1F・丁梯側'];
   const qa = params.get('qa') === '1';
   const harness = qa ? { trial, boxes, camera, car: player.car, scene, north, walls, fleet, outdoor, rivals,
-    manual, doorZ: DOOR.z, wheelbase: KART_CONFIG.wheelbase, pilot: steeringAssist, advanceRace, externalStep: false } : null;
+    snapCamera() { snap = true; }, get manual(){return manual;}, get pilot(){return steeringAssist;},
+    doorZ: DOOR.z, wheelbase: KART_CONFIG.wheelbase, advanceRace, externalStep: false } : null;
   if (harness) window.__southTrial = harness;
   function drawKart({ car, wheels, steeringWheel }, pose, dt) {
     const fx = Math.sin(pose.yaw), fz = Math.cos(pose.yaw);
@@ -422,7 +511,7 @@ export async function initScene(api) {
     // The gym floor encloses the finish. Skip lower race geometry there,
     // but restore it immediately on the corridor, on reset and on restart.
     const inGym=['gym-4f','stage-4f','stage-ramp'].includes(state.surface);
-    southGroup.visible=!inGym;
+    if(southGroup)southGroup.visible=!inGym;
     if(northSection)northSection.group.visible=!inGym;
     if(outdoorGroup)outdoorGroup.visible=!inGym;
     indoorCuts.value = indoor.visible;
@@ -441,6 +530,7 @@ export async function initScene(api) {
     setText(progress, next);
     setText(speed, `${Math.round(Math.abs(state.speed) * 3.6)} km/h`);
     if (fleet) {
+      updateGuide(now);
       setText(rank, fleet.countdown > 0 ? `準備起跑 ${Math.ceil(fleet.countdown)}` :
         rivals.length ? `第 ${fleet.position}／4 名` : '單程試跑');
       setText(time, formatTime(fleet.entries[0].finishTime ?? fleet.time));

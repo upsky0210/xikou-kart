@@ -1,3 +1,4 @@
+import {carColor} from './online-config.js?build=m99';
 import { ACTIVE_ROUTE } from './session-config.js?build=20261102-features1';
 import { ROUTES, ORIGIN, SCALE } from './track-config.js?build=20261102-features1';
 const $=s=>document.querySelector(s);
@@ -15,4 +16,14 @@ function drawBase(){
   c.fillStyle='#dec26a';c.fillRect(X(300)-4,Y(770),8,Y(880)-Y(770));
 }
 drawBase();
-export function drawMap(s,gate){ctx.drawImage(bg,0,0);for(const r of s.competition?.opponents||[]){ctx.beginPath();ctx.arc(30+(r.x*SCALE+ORIGIN[0]-300)/W*340,20+(r.z*SCALE+ORIGIN[1]-40)/H*390,6,0,Math.PI*2);ctx.fillStyle=r.color||'#e76f51';ctx.fill();}if(gate){ctx.beginPath();ctx.arc(30+(gate.x*SCALE+ORIGIN[0]-300)/W*340,20+(gate.z*SCALE+ORIGIN[1]-40)/H*390,10,0,Math.PI*2);ctx.strokeStyle='#d79932';ctx.lineWidth=4;ctx.stroke();}const px=s.x*SCALE+ORIGIN[0],py=s.z*SCALE+ORIGIN[1],x=30+(px-300)/W*340,y=20+(py-40)/H*390;ctx.save();ctx.translate(x,y);ctx.rotate(-s.yaw);ctx.beginPath();ctx.moveTo(0,12);ctx.lineTo(-9,-8);ctx.lineTo(9,-8);ctx.closePath();ctx.fillStyle='#f4c65e';ctx.strokeStyle='#23484a';ctx.lineWidth=3;ctx.fill();ctx.stroke();ctx.restore();}
+export function drawMap(s,gate){ctx.drawImage(bg,0,0);for(const r of s.competition?.opponents||[]){
+  if(r.out||r.ms!=null)continue;
+  const x=30+(r.x*SCALE+ORIGIN[0]-300)/W*340,y=20+(r.z*SCALE+ORIGIN[1]-40)/H*390;
+  ctx.save();ctx.beginPath();ctx.arc(x,y,s.online?15:6,0,Math.PI*2);ctx.fillStyle=r.color||'#e76f51';ctx.fill();
+  if(s.online){
+    ctx.strokeStyle='#0d2f3b';ctx.lineWidth=3;ctx.stroke();
+    ctx.font='900 22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#0d2f3b';ctx.fillText(r.number,x,y+1);
+  }
+  ctx.restore();
+}if(gate){ctx.beginPath();ctx.arc(30+(gate.x*SCALE+ORIGIN[0]-300)/W*340,20+(gate.z*SCALE+ORIGIN[1]-40)/H*390,10,0,Math.PI*2);ctx.strokeStyle='#d79932';ctx.lineWidth=4;ctx.stroke();}const px=s.x*SCALE+ORIGIN[0],py=s.z*SCALE+ORIGIN[1],x=30+(px-300)/W*340,y=20+(py-40)/H*390;ctx.save();ctx.translate(x,y);ctx.rotate(-s.yaw);if(s.online)ctx.scale(1.6,1.6);ctx.beginPath();ctx.moveTo(0,12);ctx.lineTo(-9,-8);ctx.lineTo(9,-8);ctx.closePath();ctx.fillStyle=s.online?carColor(s.number):'#f4c65e';ctx.strokeStyle='#23484a';ctx.lineWidth=3;ctx.fill();ctx.stroke();ctx.restore();}

@@ -1,3 +1,4 @@
+import {lanView} from './lan-view.js?build=m9';
 import {festival} from './campus-festival.js?build=m8';
 import {driverConfig,dressKart,paints} from './garage-core.js?build=m8';
 import {buildRival} from './rival-detail.js?build=m56';
@@ -116,6 +117,7 @@ export async function initScene(api){
   let spawnId='field',safe={...spawns.field},safeDistance=0,playing=false,paused=false,collisionUntil=0;
   let difficulty='normal',duel=false,opponents=[],rivalModels=[];
   const trackRecovery=new TrackRecovery(route),directionMonitor=new DirectionMonitor(),rocketStart=new RocketStart();
+  let net=null;
   let mode='practice',race=null,finishSent=false,qaDriver=null,sessionName='訪客';
   let intro=0,peak=0,drifts=0,wasDrifting=false;
   const order=()=>standings(race,state,profile.id,opponents,rivalModels);
@@ -173,13 +175,14 @@ export async function initScene(api){
     if(!contacts(createState(pose),grid,cfg).length)trackSafe.push(pose);
   }
   function reset(full=false){
-    clearInputs();trackRecovery.reset();
+    if(net)return;
+    clearInputs();trackRecovery.reset();laneAssist.reset();directionMonitor.reset();
     if(race?.phase==='finished'&&!full)return;
     const destination=!full&&mode==='race'&&race?race.resetPose():full?spawns[spawnId]:(spawnId==='field'||elevated)?trackSafe.reduce((best,p)=>Math.hypot(p.x-state.x,p.z-state.z)<Math.hypot(best.x-state.x,best.z-state.z)?p:best,trackSafe[0]||spawns.field):safe;
     resetState(state,destination);safeDistance=0;collisionUntil=0;cameraSnap=true;send('reset',{spawn:SPAWNS[spawnId].label,initial:full});
     if(!full&&recorder&&race?.phase==='racing')recorder.record(race.elapsed,state,true,true);
   }
-  function setPause(value){paused=value;clearInputs();last=performance.now();send('pause',{paused});}
+  function setPause(value){if(net)return;paused=value;clearInputs();last=performance.now();send('pause',{paused});}
   function setSpawn(id){if(!spawns[id])return;spawnId=id;safe={...spawns[id]};safeDistance=0;reset(true);}
   async function startSession(nextMode='race',name=sessionName,qa=false,ghost=bestGhost,qaSpeed=7.6,withRival=false,nextDifficulty=difficulty){
     itemRace?.stop();itemRace=null;itemWorld?.attach(null);delete state.itemEffects;
@@ -222,7 +225,7 @@ export async function initScene(api){
     if(e.code==='KeyE'&&playing&&!paused){e.preventDefault();itemRace?.use('player');}
     if(e.code==='KeyR')reset();
     if(e.code==='Escape'||e.code==='KeyP')setPause(!paused);
-    if(e.code==='Enter'){if(paused)setPause(false);else startSession(mode,sessionName,!!qaDriver,bestGhost,7.6,duel);}
+    if(e.code==='Enter'&&!net){if(paused)setPause(false);else startSession(mode,sessionName,!!qaDriver,bestGhost,7.6,duel);}
   });
   addEventListener('keyup',e=>{if(KEY_ACTION[e.code]){e.preventDefault();local.set(e.code,null);}});
   addEventListener('blur',clearInputs);
@@ -230,6 +233,17 @@ export async function initScene(api){
   addEventListener('message',e=>{
     if(e.source!==parent||e.origin!==location.origin||e.data?.source!=='kart-controls')return;
     const m=e.data;
+    if(m.type==='lan'){
+      if(!net){
+        clearInputs();directionMonitor.reset();pack.reset();
+        net=lanView(T,scene,heightAt,supplies,itemWorld);
+        selectRacer(m.driver);playing=true;paused=false;garage=false;intro=0;cameraSnap=true;
+        mode='race';opponents=[];bestGhost=null;previewOrbit=false;
+      }
+      race=net.receive(m);return;
+    }
+    if(net&&m.type==='menu'){net.close();net=null;}
+    if(net&&['start','restart','reset','pause','useItem'].includes(m.type))return;
     if(m.type==='laneAssist'){
       assistLevel=['rookie','standard','expert'].includes(m.level)?m.level:'standard';
       lineEnabled=m.line!==false;
@@ -355,7 +369,10 @@ export async function initScene(api){
     requestAnimationFrame(loop);const elapsed=(now-last)/1000;last=now;
     if(document.hidden){simulation.clear();return;}
     perf?.begin(now,elapsed*1000,playing&&!paused&&(mode==='practice'||race?.phase==='racing'));
-    if(playing&&!paused){
+    if(net){
+      net.draw(state,elapsed);
+      if(state.collisionPulse>0)collisionUntil=now+220;
+    }else if(playing&&!paused){
       if(mode==='race'&&race){
         // Regression-only catch-up keeps the automated test moving even if the
         // embedded test tab is throttled. Normal player input retains M1's cap.
@@ -372,13 +389,13 @@ export async function initScene(api){
     for(let i=0;i<opponents.length;i++){const rivalModel=rivalModels[i],r=opponents[i].state,y=heightAt(r.x,r.z),distanceSq=(r.x-state.x)**2+(r.z-state.z)**2;
       rivalModel.detail(distanceSq,qualityMode,qualityRatio);
       rivalModel.car.position.set(r.x,y+.075,r.z);const tilt=groundTilt(heightAt,r.x,r.z,r.yaw);rivalModel.car.rotation.set(tilt.pitch,r.yaw,tilt.roll,'YXZ');for(const w of rivalModel.wheels){w.pivot.rotation.y=w.front?r.steering:0;w.tire.rotation.x+=r.speed*Math.min(elapsed,.1)/.27;w.hub.rotation.x=w.tire.rotation.x;}}
-    if(elevated){
+    if(!net){
       const gate=gates[Math.max(0,(race?.expected??0)-1)];
       const controls=state.collisionPulse>0?input():null;
       const rescue=trackRecovery.update({
         expected:race?.expected,
         height:heightAt(state.x,state.z),lastGateHeight:heightAt(gate.x,gate.z),
-        error:nearestOnCourtyard(state.x,state.z).error,speed:state.speed,
+        error:elevated?nearestOnCourtyard(state.x,state.z).error:0,speed:state.speed,
         x:state.x,z:state.z,contact:state.collisionPulse>0,
         driving:!!controls&&!controls.handbrake&&controls.throttle!==controls.brake,
         dt:Math.min(elapsed,DRIVE.maxFrameTime),paused,active:playing&&race?.phase==='racing'
@@ -421,7 +438,8 @@ export async function initScene(api){
     if(elapsed>0)samples.push(elapsed);if(samples.length>180)samples.shift();
     const syncStarted=perf?.mark();
     if(now-lastSend>75){
-      const status={...state,intro,assistLevel,guide,contact:pack.notice(race?.elapsed),order:opponents.length&&race?order():null,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
+      const status={...state,intro,assistLevel,guide,contact:pack.notice(race?.elapsed),order:opponents.length&&race?order():null,covered:insideCorridor,direction:directionMonitor.snapshot(),items:itemRace?.snapshot('player')??null,difficulty,competition:opponents.length&&race?{position:fleetPosition(race,state,opponents),total:opponents.length+1,opponents:opponents.map((o,i)=>({x:o.state.x,z:o.state.z,speed:o.state.speed,item:itemRace?.actor(`rival-${i}`)?.item,itemStats:itemRace?.actor(`rival-${i}`)?.stats,lane:o.state.aiLane??0,overtaking:o.state.aiOvertaking??false,phase:o.race.phase,racer:rivalModels[i].profile.id,color:rivalModels[i].profile.paint}))}:null,racer:profile.id,faceStyle:head.userData.faceStyle??'painted',track:ROUTE_ID,playing,paused,mode,race:net?race:race?.snapshot()??null,ghostAvailable:!!bestGhost,ghostVisible:!!ghost,ghostFinished:ghost?.finished??false,ghostBestMs:bestGhost?.totalMs??null,qa:!!qaDriver,input:input(),spawn:spawnId,layout:D.layoutVersion,contactCount:contacts(state,grid,cfg).filter(c=>c.depth>.005).length,lighting:document.getElementById('timeBtn')?.textContent?.trim(),cameraFov:camera.fov,camera:[camera.position.x,camera.position.y,camera.position.z]};
+      if(net)Object.assign(status,net.status());
       send('state',{state:status});lastSend=now;
       let pre=document.getElementById('drive-state');if(!pre){pre=document.createElement('script');pre.id='drive-state';pre.type='application/json';document.body.append(pre);}pre.textContent=JSON.stringify(status);
     }

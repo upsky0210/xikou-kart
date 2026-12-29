@@ -108,18 +108,33 @@ export function step(s,input,dt,grid,bounds,cfg=DRIVE){
   if(manual&&returning&&input.assistYaw)s.yaw+=input.assistYaw*dt;
   const travelYaw=s.yaw-(s.drifting?s.driftSide*cfg.driftSlipAngle:0);
   s.x+=Math.sin(travelYaw)*s.speed*dt;s.z+=Math.cos(travelYaw)*s.speed*dt;
-  let collision=false,maxImpact=0;
+  let collision=false,maxImpact=0,contactNormal=null;
   for(let n=0;n<8;n++){
     const found=contacts(s,grid,cfg);if(!found.length)break;
     found.sort((a,b)=>b.depth-a.depth);const c=found[0];
     s.x+=c.nx*(c.depth+.001);s.z+=c.nz*(c.depth+.001);
-    maxImpact=Math.max(maxImpact,Math.abs(Math.sin(s.yaw)*c.nx+Math.cos(s.yaw)*c.nz));collision=true;
+    const impact=Math.abs(Math.sin(s.yaw)*c.nx+Math.cos(s.yaw)*c.nz);
+    if(impact>maxImpact){maxImpact=impact;contactNormal=c;}
+    collision=true;
   }
   // Keep the last safe pose if a tight corner cannot be resolved. Never tunnel.
   if(collision&&contacts(s,grid,cfg).some(c=>c.depth>.005)){Object.assign(s,previous);collision=true;maxImpact=1;}
   if(bounds){const x=clamp(s.x,bounds.x1+1.1,bounds.x2-1.1),z=clamp(s.z,bounds.z1+1.1,bounds.z2-1.1);if(x!==s.x||z!==s.z){s.x=x;s.z=z;collision=true;maxImpact=1;}}
   if(collision){
     cancelDrift(s);s.boostRemaining=0;
+    // Glancing contact: ease toward the forward-facing tangent. Limit to
+    // assisted, released steering. Never move the centre or skip collision checks.
+    if(manual&&returning&&input.assistYaw!==undefined&&!input.brake&&!input.handbrake&&
+        contactNormal&&maxImpact>.04&&maxImpact<cfg.collisionHeadOnThreshold){
+      const {nx,nz}=contactNormal;
+      const into=Math.sin(s.yaw)*nx+Math.cos(s.yaw)*nz;
+      if(into<0){
+        const sign=Math.sign(Math.cos(s.yaw)*nx-Math.sin(s.yaw)*nz);
+        const before=s.yaw;
+        s.yaw+=sign*Math.min(Math.asin(maxImpact),dt*1.9);
+        if(contacts(s,grid,cfg).some(c=>c.depth>.005))s.yaw=before;
+      }
+    }
     // Continuous glancing contact keeps tangential movement; repeated speed
     // multiplication every physics step would glue the car to the wall.
     if(maxImpact>cfg.collisionHeadOnThreshold)s.speed=Math.sign(s.speed)*Math.min(Math.abs(s.speed),cfg.collisionCrawlSpeed);

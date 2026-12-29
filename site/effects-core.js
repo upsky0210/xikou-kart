@@ -20,7 +20,7 @@ export function updateEffects(s,input,dt,cfg=DRIVE){
     s.driftCharge=0;s.driftSide=0;
   }
   s.drifting=drifting;
-  const inside=BOOST_PADS.filter(p=>insidePad(s,p));
+  const inside=(cfg.pads??BOOST_PADS).filter(p=>insidePad(s,p));
   for(const pad of inside){
     if(!s.padInside.includes(pad.id)&&s.padCooldown===0&&s.speed>1&&Math.cos(s.yaw-pad.yaw)>.35){triggerBoost(s,'pad',cfg);s.padCooldown=cfg.padCooldown;}
   }

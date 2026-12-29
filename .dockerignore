@@ -1,0 +1,15 @@
+*
+!Dockerfile
+!server/
+!server/*.mjs
+!server/*.json.gz
+!site/
+!site/**
+!tools/
+!tools/fixtures/
+!tools/fixtures/*-collisions.json
+**/*.key
+**/*.pem
+**/*.pfx
+**/.env*
+**/*.log

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>班級競賽 · 溪口卡丁車</title><link rel="icon" href="data:,"><link rel="stylesheet" href="teacher.css"></head>
+<body>
+<header><div><strong>🏁 溪口卡丁車</strong>　班級競賽</div><a href="play.html">回主選單</a></header>
+<main>
+  <p id="warning" role="alert"></p>
+  <section id="setup" hidden>
+    <h1>建立班級賽</h1>
+    <p>每組 2～4 位車手，老師不用占車位。請用暱稱參賽。</p>
+    <form id="create">
+      <label>分成幾組<select id="groups"></select></label>
+      <label>賽道<select id="track"></select></label>
+      <label>圈數<select id="laps"><option value="1">1 圈</option><option value="2">2 圈</option></select></label>
+      <label>玩法<select id="items"><option value="0">純競速</option><option value="6">6 種道具</option><option value="8">8 種道具</option></select></label>
+      <button>建立班級碼</button>
+    </form>
+    <h2>學生怎麼加入？</h2>
+    <p>在老師電腦執行 <b>start-lan.cmd</b>，請學生連上同一個區域網路，開啟視窗列出的同網路網址。</p>
+    <p>按「連線競賽」，輸入暱稱和六位數班級碼，自動分組後按「我準備好了」。要自己分組，改輸入各組的房號。</p>
+  </section>
+  <div id="meet" hidden>
+    <section class="hero">
+      <div><span>班級碼</span> <strong id="code"></strong><div id="summary"></div></div>
+      <div class="actions"><button id="all">各組一起出發</button><button id="close" class="sub">結束班級賽</button></div>
+    </section>
+    <p>輸入班級碼自動分組，輸入房號指定小組。每組至少兩人，全員準備後即可發車。</p>
+    <div class="layout">
+      <div><h2>分組觀戰</h2><div id="rooms"></div></div>
+      <aside><div class="bar"><h2>班級排行榜</h2><button id="csv" class="sub">匯出 CSV</button></div>
+        <p>依暱稱取最佳完賽時間。匯出包含所有已結束場次和未完賽紀錄。</p>
+        <ol id="board"></ol>
+        <p class="notice">結束班級賽或關閉主機後會清除紀錄，請先匯出。</p>
+      </aside>
+    </div>
+  </div>
+</main>
+<script type="module" src="teacher.js"></script></body></html>

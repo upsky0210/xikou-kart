@@ -16,7 +16,7 @@ export function bindDriveButtons(root, attribute, input, sync, enabled=()=>true)
   for(const b of buttons){
     const action=b.getAttribute(attribute);
     b.onpointerdown=e=>{
-      if(!enabled())return;
+      if(!enabled()||e.button!==0)return;
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
       if(direction(action))steering.add(e.pointerId);

@@ -192,3 +192,11 @@ body.touch-preview:not(.items-mode) #reset{left:max(12px,env(safe-area-inset-lef
  body.touch-preview.items-mode #reset{left:calc(max(15px,env(safe-area-inset-left)) + 153px);bottom:106px}
  body.touch-preview .item-controls{left:max(12px,env(safe-area-inset-left));bottom:96px}
 }
+
+#startScreen #climbRace{display:flex;justify-content:space-between;align-items:center;gap:8px;color:white;background:#123f4d;border-radius:15px;padding:12px 14px;margin:8px 0 16px;text-align:left;box-shadow:inset 5px 0 #ffcc36}
+#climbRace strong,#climbRace small{display:block;font-weight:900}
+#climbRace strong{font-size:22px;color:#ffe16e}
+#climbRace small{font-size:16px;line-height:1.5}
+#climbRace b{flex:none;background:#ffe067;border-radius:10px;color:#103746;font-size:19px;padding:10px}
+#startScreen #climbRace:hover{background:#006456}
+@media(max-height:730px){#startScreen #climbRace{margin:4px 0 10px;padding:8px 12px}}

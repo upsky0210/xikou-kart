@@ -38,7 +38,47 @@
 #south-trial button:active { background: #3a6069; }
 .trial-guide { bottom: 17px; left: 50%; transform: translateX(-50%); text-align: center; width: max-content; max-width: calc(100vw - 32px); }
 .trial-touch { display: none; bottom: 16px; left: 16px; right: 16px; justify-content: space-between; gap: 8px; }
-.trial-touch button { min-height: 52px; min-width: 48px; }
+.trial-touch button { min-height: 64px; min-width: 64px; user-select:none; -webkit-user-select:none; }
+#south-trial.touch-mode .trial-touch{display:flex}
+#south-trial.touch-mode .trial-guide{display:none}
+#south-trial .trial-touch button{font-size:21px;border:2px solid #f1f7f4;background:#153943eb}
+#south-trial .trial-touch [data-drive=throttle]{background:#00675f;min-height:82px;min-width:78px}
+#south-trial .trial-touch .pressed{background:#ffd965;color:#102e39;transform:translateY(3px)}
+#south-trial .trial-touch>div{display:flex;gap:8px;align-items:end}
+#south-trial .trial-guide{font-size:16px;font-weight:800}
+#south-trial.campus-cup{font-size:17px;font-weight:800;line-height:1.45}
+.campus-cup .trial-status{border-color:#ffdb56;box-shadow:0 5px 25px #102b3430}
+.campus-cup .trial-status h1{font-size:20px;color:#ffe375}
+.campus-cup .trial-actions{max-width:36%;font-size:16px}
+.cup-route,#cup-cue{display:flex;position:absolute;left:50%;transform:translateX(-50%);justify-content:center;align-items:center;gap:5px;white-space:nowrap;border-radius:16px;background:#0c303ef5;padding:6px 8px;box-shadow:0 3px 14px #0e273442}
+.cup-route{bottom:86px}
+.cup-route span{border-radius:10px;padding:5px 10px}
+.cup-route .current{background:#ffde64;color:#123848}
+.cup-route .past{color:#7fecce}
+.cup-route .past:before{content:'✓ '}
+#cup-cue{top:22px;color:#ffea99;font-size:21px;border:2px solid #ffde64;padding:9px 16px}
+#cup-cue[hidden]{display:none}
+@media(max-width:1060px){#cup-cue{top:30%;font-size:18px}}
+@media(max-height:560px),(max-width:720px){
+  #south-trial.campus-cup{font-size:15px}
+  .campus-cup .trial-status{top:7px;left:7px;padding:7px 10px;max-width:48vw}
+  .campus-cup .trial-status h1,#trial-speed,.campus-cup .trial-guide{display:none}
+  .campus-cup .trial-actions{right:7px;top:7px;font-size:15px;gap:4px;max-width:36vw}
+  #south-trial.campus-cup .trial-actions :is(a,button){font-size:14px;padding:6px 8px}
+  .trial-status p{margin:0}
+  .trial-touch{left:8px;right:8px;bottom:10px}
+  .cup-route{bottom:8px;gap:0;padding:4px;font-size:14px}
+  .cup-route span{padding:4px 6px}
+  .cup-route .past:before{content:''}
+  #cup-cue{top:32%;font-size:16px;padding:6px 10px}
+}
+@media(max-width:695px){.cup-route{bottom:106px}}
+@media(max-width:470px){
+  #cup-cue{top:34%}
+  .trial-touch button{min-width:52px}
+  #south-trial .trial-touch [data-drive=throttle]{min-width:64px}
+}
+
 @media (any-pointer: coarse) {
   .trial-touch { display: flex; }
   .trial-guide { display: none; }

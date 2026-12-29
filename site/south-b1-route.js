@@ -101,12 +101,19 @@ export function crossedTrialGate(from, to, target) {
 export function createTrial(boxes, continuation = null, walls = [], {
   initialPassed = 0, manual = false, stopAtFinish = false, outdoor = null, spawn = 0, spatial = new SpatialGrid(boxes, walls),
 } = {}) {
-  const gates = [...outdoor?.OUTDOOR_GATES ?? [], ...GATES, ...continuation?.NORTH_GATES ?? []];
+  const direct = outdoor?.upperJoin !== undefined;
+  const gates = direct ? [...outdoor.OUTDOOR_GATES, ...continuation.STAGE_GATES]
+    : [...outdoor?.OUTDOOR_GATES ?? [], ...GATES, ...continuation?.NORTH_GATES ?? []];
   function onOutdoor(id) { return id.startsWith('outdoor-'); }
   function resolveRoad(state) {
     if (outdoor && onOutdoor(state.surface)) {
       const start = SURFACES[0];
-      if (state.s > outdoor.OUTDOOR_LENGTH - 1 && contains(start, state.x, state.z)) {
+      // Switch at the common tangent, never by nearest floor in world space.
+      if (direct && state.s > outdoor.OUTDOOR_LENGTH - .7 && state.x >= outdoor.joinPose.x) {
+        const p = continuation.projectNorth(state.x, state.z, outdoor.upperJoin);
+        return p && p.error < p.half - .07 ? p : null;
+      }
+      if (!direct && state.s > outdoor.OUTDOOR_LENGTH - 1 && contains(start, state.x, state.z)) {
         return { surface: start.id, groundHeight: UPPER_Y };
       }
       const projected = outdoor.projectOutdoor(state.x, state.z, state.s);
@@ -116,6 +123,10 @@ export function createTrial(boxes, continuation = null, walls = [], {
     if (outdoor && state.surface === 'west-1f' && state.x < SURFACES[0].x0) {
       const projected = outdoor.projectOutdoor(state.x, state.z, outdoor.OUTDOOR_LENGTH);
       if (projected && projected.error < projected.half - .04) return projected;
+    }
+    if (direct && state.s < outdoor.upperJoin + .7 && state.x < outdoor.joinPose.x) {
+      const p = outdoor.projectOutdoor(state.x, state.z, outdoor.OUTDOOR_LENGTH);
+      return p && p.error < p.half - .07 ? p : null;
     }
     if (continuation) {
       const start = continuation.JOIN_X;
@@ -167,7 +178,7 @@ export function createTrial(boxes, continuation = null, walls = [], {
     : s.s === undefined ? KART_CONFIG : connectorConfig } : KART_CONFIG;
   const simulation = new FixedSimulation(state, grid, null, cfg);
   let previousPose = null;
-  let blockedTime = 0, recoveries = 0;
+  let blockedTime = 0, recoveries = 0, anchor = null;
   // The outdoor base also contains raised paths from later in the lap.
   // Guide a departing kart along its current ribbon before it reaches those paths.
   function guideEdge(next, projection, previous) {
@@ -193,7 +204,7 @@ export function createTrial(boxes, continuation = null, walls = [], {
   let gateDistance = 0;
   function place(pose) {
     previousPose = null;
-    blockedTime = 0;
+    blockedTime = 0;anchor = null;
     simulation.clear();
     resetState(state, pose);
     Object.assign(state, { s: undefined, room: undefined }, pose);
@@ -211,6 +222,7 @@ export function createTrial(boxes, continuation = null, walls = [], {
         s: state.s === undefined ? undefined : mix('s') };
     },
     get passed() { return passed; },
+    setManual(value) { manual = !!value; },
     get recoveries() { return recoveries; },
     get complete() { return passed === gates.length; },
     get distanceSinceGate() { return state.distance - gateDistance; },
@@ -256,15 +268,23 @@ export function createTrial(boxes, continuation = null, walls = [], {
             guideEdge(next, result, previous);
             result = road(next);
           }
-          const stuck = next.collisionPulse > 0 && Math.hypot(next.x - previous.x, next.z - previous.z) < .15 * cfg.fixedStep;
-          blockedTime = stuck ? blockedTime + cfg.fixedStep : 0;
+          // Count rejected moves and pillar jitter too. A kart moving along
+          // the rail quickly leaves this small neighbourhood.
+          if (!result || next.collisionPulse > 0) {
+            if (!anchor || Math.hypot(previous.x-anchor.x,previous.z-anchor.z)>.23) {
+              anchor = previous;
+              blockedTime = 0;
+            }
+            blockedTime += cfg.fixedStep;
+          } else {anchor = null;blockedTime = 0;}
           if (blockedTime >= 1.2) {
             recoveries++;
             place(passed ? gates[passed - 1].reset : initialPose);
             return false;
           }
-        } else blockedTime = 0;
+        } else {anchor = null;blockedTime = 0;}
         if (!result) {
+          next.distance -= Math.hypot(next.x-previous.x,next.z-previous.z);
           Object.assign(next, previous, { speed: 0 });
           next.collisionPulse = .22;
           return;

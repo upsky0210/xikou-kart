@@ -1,0 +1,27 @@
+.meetLinks,.cupButtons,#cup header{display:flex;gap:8px;align-items:center}
+.meetLinks{margin-bottom:10px}
+#startScreen .meetLinks>*,#cup button{flex:1;border:0;border-radius:12px;padding:10px 5px;min-height:48px;background:#ffda59;color:#113646;cursor:pointer;font:900 18px/1.35 "Microsoft JhengHei",sans-serif;text-align:center;text-decoration:none}
+#startScreen .meetLinks a,#cup #cupClose,#cup #cupFresh{background:#e0efeb}
+.cupProfile{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#cupOwner{overflow-wrap:anywhere}
+#cup #cupChange{background:#e0efeb;flex:none;min-height:38px;padding:6px 12px;font-size:16px}
+#cup #cupClose,#cup #cupFresh{flex:none;padding-inline:14px}
+#cup{box-sizing:border-box;width:min(640px,96vw);max-height:94dvh;overflow:auto;padding:clamp(12px,3vw,24px);border:0;border-radius:24px;background:#fffdf6;color:#103746;font:800 18px/1.45 "Microsoft JhengHei",sans-serif;touch-action:pan-y}
+#cup::backdrop{background:#092433cf}
+#cup h2{font-size:clamp(23px,4vw,30px);margin:0;flex:1}
+#cup p{margin:8px 0}
+#cupStops{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#cupStops div{border-radius:12px;background:#edf1ef;padding:8px 10px}
+#cupStops small{display:block;font-size:15px}
+#cupStops .next{color:#fff;background:#00645b}
+#cupStops .played,#cup .self{background:#fff0b3}
+#cup table{border-collapse:collapse;width:100%;text-align:center;margin:10px 0}
+#cup th{background:#103746;color:white;padding:5px 0}
+#cup td{border-bottom:1px solid #c8dad5;padding:3px 0}
+#cup td:nth-child(2){text-align:left}
+#cup td:last-child,#cupAlert{color:#00655e}
+#cup img{vertical-align:middle;margin-right:6px}
+#cup #cupPlay{background:#00645b;color:white;font-size:21px}
+#cup .cupNote,#cupMedals{font-size:16px}
+#cup .cupButtons{position:sticky;bottom:0;background:#fffdf6;padding:6px 0}
+@media(max-width:480px){#cup,#startScreen .meetLinks>*{font-size:16px}#cup img{width:28px;height:28px}#cupStops small{font-size:14px}#cup #cupPlay{font-size:17px}}

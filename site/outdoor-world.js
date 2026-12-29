@@ -15,11 +15,11 @@ export function inOutdoorOpening({ x, y, z }) {
   return OUTDOOR_CUTS.some(c => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y > c.y0 && y < c.y1);
 }
 
-export function addOutdoorWorld({ THREE: T, scene, floors, mx, mz }) {
+export function addOutdoorWorld({ THREE: T, scene, floors, mx, mz }, route) {
   const group = new T.Group();
   group.name = 'Full campus outdoor approach';
   scene.add(group);
-  const walls = addRibbonGeometry(T, group, OUTDOOR_SAMPLES, {
+  const walls = addRibbonGeometry(T, group, route?.OUTDOOR_SAMPLES ?? OUTDOOR_SAMPLES, {
     omitRoad: () => false, roof: p => p.groundHeight + .36, course: 'outdoor-entry',
     curbs: p => p.surface === 'outdoor-entry' && p.groundHeight > .10, lift: .067,
   });
@@ -36,5 +36,5 @@ export function addOutdoorWorld({ THREE: T, scene, floors, mx, mz }) {
     boxes.push(baseOnly({ x1: mx(x1), z1: mz(z1), x2: mx(x2), z2: mz(z2), y1: 0, y2: 3.4 }));
   }
   walls.push(...floor.segs.filter(s => s.h > .15).map(s => baseOnly(wallHeight(s))));
-  return { group, boxes, walls, markers: addTrialMarkers(T, group, OUTDOOR_GATES) };
+  return { group, boxes, walls, markers: addTrialMarkers(T, group, route?.OUTDOOR_GATES ?? OUTDOOR_GATES) };
 }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>溪口卡丁車 · 校園巡迴挑戰</title><meta name="description" content="溪口校園加速賽：甩尾集氣、加速帶、可靜音音效與個人最佳幽靈車。"><link rel="icon" href="data:,"><link rel="stylesheet" href="play.css?build=20261102-features1"><link rel="stylesheet" href="race.css?build=20261102-features1"><link rel="stylesheet" href="effects.css?build=20261102-features1"><link rel="stylesheet" href="items.css?build=20261102-features1"><link rel="stylesheet" href="pit.css?build=m4"><link rel="stylesheet" href="race-show.css?build=m43"><link rel="stylesheet" href="season.css?build=m8"></head>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>溪口卡丁車 · 校園巡迴挑戰</title><meta name="description" content="溪口校園加速賽：甩尾集氣、加速帶、可靜音音效與個人最佳幽靈車。"><link rel="icon" href="data:,"><link rel="stylesheet" href="play.css?build=20261102-features1"><link rel="stylesheet" href="race.css?build=20261102-features1"><link rel="stylesheet" href="effects.css?build=20261102-features1"><link rel="stylesheet" href="items.css?build=20261102-features1"><link rel="stylesheet" href="pit.css?build=m4"><link rel="stylesheet" href="race-show.css?build=m43"><link rel="stylesheet" href="season.css?build=m8"><link rel="stylesheet" href="cup.css?build=m13"></head>
 <body>
   <iframe id="world" data-src="campus/index.html?style=block&drive=1&build=20261102-features1" title="溪口校園賽車試駕場景"></iframe>
   <dialog id="loadError" aria-labelledby="loadTitle">
@@ -16,15 +16,29 @@
   <button id="reset" class="reset-button" aria-label="重置車輛">↺ <span>重置</span><kbd>R</kbd></button>
   <div class="touch-controls" aria-label="觸控駕駛按鈕"><div class="steering"><button data-action="left" aria-label="左轉">◀</button><button data-action="right" aria-label="右轉">▶</button></div><div class="pedals"><button data-action="handbrake" class="handbrake" aria-label="甩尾與手煞車">甩尾<br>手煞車</button><button data-action="brake" class="brake" aria-label="煞車與倒車">煞車<small>／倒車</small></button><button data-action="throttle" class="throttle" aria-label="油門">油門<small>GO</small></button></div></div>
   <div id="toast" role="status"></div>
+  <dialog id="cup" aria-labelledby="cupTitle">
+    <header><h2 id="cupTitle">校園錦標賽</h2><button id="cupClose">關閉</button></header>
+    <div class="cupProfile"><p id="cupOwner"></p><button id="cupChange">換暱稱</button></div><div id="cupStops"></div>
+    <p id="cupAlert" role="status"></p>
+    <table aria-label="錦標賽積分"><thead><tr><th>名次</th><th>車手</th><th>①</th><th>②</th><th>③</th><th>④</th><th>總分</th></tr></thead><tbody id="cupRows"></tbody></table>
+    <p id="cupCase"></p><p id="cupMedals"></p>
+    <div class="cupButtons"><button id="cupPlay"></button><button id="cupFresh" hidden>重開本季</button></div>
+    <p class="cupNote">每站一圈，依名次得 10、7、5、3 分。同分先比冠軍次數，再比最近一站名次。進度依暱稱存在本機，換人玩請先更換暱稱。</p>
+  </dialog>
   <div id="startScreen">
-  <header class="pitbar"><h1><i aria-hidden="true"></i>溪口卡丁車</h1><span class="release">M8 · <b data-build>本機</b></span><nav>
+  <header class="pitbar"><h1><i aria-hidden="true"></i>溪口卡丁車</h1><span class="release">M13 · <b data-build>本機</b></span><nav>
     <button id="openBoard">🏆 排行榜</button><button id="pitSettings">⚙ 設定與說明</button>
   </nav></header>
   <main class="pit">
     <div class="pitbody">
+      <div class="meetLinks"><button id="openCup" disabled>🏆 校園錦標賽</button></div>
       <h2>選擇模式</h2>
       <div class="modes" role="group" aria-label="遊戲模式"><button data-mode="duel" aria-pressed="true"><i aria-hidden="true">🏎️</i>四車競賽</button><button data-mode="items" aria-pressed="false"><i aria-hidden="true">🎁</i>道具競賽</button><button data-mode="race" aria-pressed="false"><i aria-hidden="true">⏱️</i>計時挑戰</button><button data-mode="practice" aria-pressed="false"><i aria-hidden="true">🛞</i>自由試駕</button></div>
       <p id="modeDescription"></p>
+      <a id="climbRace" href="campus/index.html?style=block&amp;drive=1&amp;track=campus-final&amp;route=climb">
+        <span><strong>四樓直達賽</strong><small>操場 → 中庭 → 二、三樓 → 四樓舞台</small></span>
+        <b>出發 ›</b>
+      </a>
       <h2>選擇賽道</h2>
       <button id="pickTrack" aria-haspopup="dialog"><img alt="" id="trackThumb"><span><strong id="trackTitle"></strong><small id="trackInfo"></small></span><b>更換 ›</b></button>
       <div id="raceOptions">
@@ -45,7 +59,7 @@
     <div id="routes">
       <a id="stageRace" class="course" data-route="campus-final" href="campus/index.html?style=block&amp;drive=1&amp;track=campus-final">
         <div class="scene"><img alt="四樓活動中心球場和紅幕舞台" src="tracks/campus-final.jpg"></div>
-        <div class="courseText"><strong>全校盃・四樓舞台衝線</strong><b>50 光門 · 單程</b><p>操場、中庭、地下室，直上四樓舞台</p><small>四車出發 ↗</small></div>
+        <div class="courseText"><strong>全校盃・地下室長線</strong><b>50 光門 · 單程</b><p>操場、中庭、地下室，直上四樓舞台</p><small>四車出發 ↗</small></div>
       </a>
     </div></dialog>
   <dialog id="garageBox" aria-label="車庫"><header><h2>車庫與校園</h2><button data-close>✕ 關閉</button></header>

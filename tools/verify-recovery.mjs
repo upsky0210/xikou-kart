@@ -182,3 +182,36 @@ for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const side of [-1,1]){
   assert.ok((car.x*Math.cos(yaw)-car.z*Math.sin(yaw))*side>0);
 }
 console.log('PASS latest held steering, key repeats, sliding, release and immediate turn on four headings');
+// Predictive lane keeping on both sides, including the first frames after a drift.
+for(const side of [1,-1]){
+  for(const slide of [false,true]){
+    const assist=createLaneAssist(straight);
+    const car=createState({x:0,z:1,yaw:side*.52});
+    car.speed=8;
+    if(slide){
+      car.drifting=true;car.driftSide=side;
+      assert.equal(assist.update(car,{handbrake:true},1,dt),0);
+    }else assist.update(car,{left:side>0,right:side<0},1,dt);
+    let peak=0;
+    for(let i=0;i<105;i++){
+      const keys={manual:true};
+      keys.assistYaw=assist.update(car,keys,1,dt);
+      step(car,keys,dt,grid,null,DRIVE);
+      peak=Math.max(peak,Math.abs(car.x));
+    }
+    assert.ok(peak<.71 && Math.abs(car.x)<.46 && Math.abs(car.yaw)<.09);
+  }
+  const wall=new SpatialGrid([],[{ax:side,bx:side,az:-20,bz:20,thickness:.03}]);
+  for(const assisted of [false,true]){
+    const car=createState({x:0,z:0,yaw:.3*side});
+    car.speed=7;
+    for(let i=0;i<120;i++){
+      step(car,{manual:true,throttle:true,assistYaw:assisted?0:undefined},dt,wall,null,DRIVE);
+      assert.ok(side*car.x<1);
+    }
+    assert.ok(car.collisions>0 && car.z>6);
+    if(assisted)assert.ok(Math.abs(car.yaw)<.05);
+    else assert.equal(car.yaw,.3*side);
+  }
+}
+console.log('PASS 30-degree corner and drift release, glancing wall correction and manual opt-out');

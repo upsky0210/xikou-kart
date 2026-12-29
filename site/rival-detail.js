@@ -4,7 +4,7 @@ import {buildKart} from './kart-model.js?build=m56';
 
 // Bake the small silhouette into one vertex-coloured mesh with one draw call.
 // Keep the paint, helmet, ears, spoiler and tyres visible from either side.
-export function compactKart(T,id){
+export function compactKart(T,id,paint){
   const p=getRacer(id),positions=[],normals=[],colors=[],indices=[];
   const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,10,7);
   const tyre=new T.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2);
@@ -23,10 +23,10 @@ export function compactKart(T,id){
   }
   const dark='#1c2832';
   part(box,dark,0,.29,0,1,.17,1.86);
-  part(ball,p.paint,0,.46,.22,.63,.23,.89);
-  part(box,p.accent,0,.42,.92,1.15,.14,.24);
+  part(ball,paint||p.paint,0,.46,.22,.63,.23,.89);
+  part(box,paint||p.accent,0,.42,.92,1.15,.14,.24);
   part(box,dark,0,.61,-.51,.58,.48,.39);
-  part(box,p.accent,0,.84,-.76,1.03,.11,.29);
+  part(box,paint||p.accent,0,.84,-.76,1.03,.11,.29);
   part(box,'#fff5dc',0,.85,-.76,.24,.12,.3);
   part(ball,p.suit,0,.91,-.1,.32,.38,.32);
   const y=id==='giraffe'?1.68:1.49;
