@@ -1,7 +1,8 @@
+import {studentCrowd} from './student-crowd.js';
 import {world,distanceRect,distanceSegment} from './track-config.js?build=m8';
 
 // Decorative meshes never participate in physics or camera raycasts.
-export function festival(T,scene,route,obstacles,walls,decor){
+export function festival(T,scene,route,obstacles,walls,decor,makeBlockPerson){
   const root=new T.Group();root.name='溪口校園運動會';scene.add(root);
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [sx,sz]=world(route.points[0]);
@@ -10,7 +11,7 @@ export function festival(T,scene,route,obstacles,walls,decor){
     &&!obstacles.some(b=>(b.y1??0)<2.5&&distanceRect(x,z,b)<r)
     &&!walls.some(w=>distanceSegment(x,z,w)<r);
   const shapes={cube:new T.BoxGeometry(),bud:new T.IcosahedronGeometry(1,0),ball:new T.SphereGeometry(1,8,6)};
-  const batches={cube:[],bud:[],ball:[],arms:[]};
+  const batches={cube:[],bud:[],ball:[]};
   function part(name,color,x,y,z,w,h,d,angle=0){
     batches[name].push({color,x,y,z,w,h,d,angle});
   }
@@ -59,36 +60,17 @@ export function festival(T,scene,route,obstacles,walls,decor){
     }
     for(let j=0;j<5;j++)part('bud','#70b953',x-.8+j*.33,.15,z+.4,.11,.18,.09);
   }
-  // The stands face inward on both straights. Only the arms need new transforms.
-  for(const [zPx,side] of [[1274,1],[1897,-1],[1398,-1],[1771,1]]){
-    for(let i=0;i<27;i++){
-      if((zPx===1398||zPx===1771)&&i>4&&i<22)continue;
-      const [x,z]=world([757+i*25,zPx]);
-      if(!clear(x,z,.34))continue;
-      const h=.93+.065*(i%4),color=palette[i%5];
-      part('cube','#274459',x,.34,z,.34,.54,.25);
-      part('ball',color,x,h-.22,z,.29,.38,.23);
-      part('ball','#ffcc97',x,h+.25,z,.245,.25,.24);
-      part('ball',color,x,h+.41,z,.26,.135,.26);
-      for(const j of [-1,1]){
-        part('bud','#243245',x+j*.09,h+.26,z+.22*side,.028,.039,.029);
-        part('arms',color,x+j*.32,h-.06,z,.115,.53,.12,j);
-      }
-    }
-  }
+  const wave=studentCrowd(T,root,makeBlockPerson,clear);
   const dummy=new T.Object3D(),material=new T.MeshLambertMaterial(),color=new T.Color();
-  let arms;
-  function matrix(m,p,i,t){
-    const arm=m===arms;
+  function matrix(m,p,i){
     dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,p.h,p.d);
-    dummy.rotation.set(0,0,arm?-p.angle*(.62+.48*Math.sin(5*t+Math.floor(i/2))):p.angle);
+    dummy.rotation.set(0,0,p.angle);
     dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);
   }
   for(const [name,list] of Object.entries(batches)){
     if(!list.length)continue;
     const m=new T.InstancedMesh(shapes[name]||shapes.cube,material,list.length);m.name=name;
-    if(name==='arms')arms=m;
-    list.forEach((p,i)=>{matrix(m,p,i,0);m.setColorAt(i,color.set(p.color));});
+    list.forEach((p,i)=>{matrix(m,p,i);m.setColorAt(i,color.set(p.color));});
     root.add(m);
   }
   const flags=decor.children.filter(o=>o.geometry?.type==='ShapeGeometry');
@@ -103,11 +85,8 @@ export function festival(T,scene,route,obstacles,walls,decor){
     if(!still&&clock-last>(low?.12:.05)){
       last=clock;
       for(const flag of flags)flag.rotation.y=flag.userData.home+Math.sin(4*clock+flag.position.x)*.37;
-      if(arms){
-        batches.arms.forEach((p,i)=>matrix(arms,p,i,clock));
-        arms.instanceMatrix.needsUpdate=true;
-      }
-    }
+      wave(clock,state);
+    }else wave(null,state);
     rain.visible=time==='rain'&&!covered;
     if(!rain.visible)return;
     const count=low?120:360;

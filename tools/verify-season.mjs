@@ -63,16 +63,37 @@ import * as T from '../site/campus/vendor/three/build/three.module.js';
 import {ROUTES} from '../site/track-config.js';
 import {festival} from '../site/campus-festival.js';
 import {readFileSync} from 'node:fs';
-const saved={document:globalThis.document,matchMedia:globalThis.matchMedia};
+import {registerHooks} from 'node:module';
+const hooks=registerHooks({resolve(id,context,next){
+  if(id==='three'||id.startsWith('three/addons/')){
+    const path=id==='three'?'build/three.module.js':id.replace('three/addons/','examples/jsm/');
+    return {url:new URL('../site/campus/vendor/three/'+path,import.meta.url).href,shortCircuit:true};
+  }
+  return next(id,context);
+}});
+const saved={document:globalThis.document,matchMedia:globalThis.matchMedia,location:globalThis.location};
+globalThis.location={search:'?style=block'};
 globalThis.matchMedia=()=>({matches:false});
-globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
+const context=new Proxy({},{get:(o,k)=>o[k]??(()=>{})});
+globalThis.document={createElement:()=>({getContext:()=>context})};
 try{
+  const {makeBlockPerson}=await import('../site/campus/js/blocks.js');
   for(const id of ['courtyard','grand']){
     const {obstacles,walls}=JSON.parse(readFileSync(new URL('./fixtures/'+id+'-collisions.json',import.meta.url)));
     const scene=new T.Scene(),flags=new T.Group();
-    const update=festival(T,scene,ROUTES[id],Object.freeze(obstacles),Object.freeze(walls),flags);
+    const update=festival(T,scene,ROUTES[id],Object.freeze(obstacles),Object.freeze(walls),flags,makeBlockPerson);
     const crowd=scene.getObjectByName('arms');
     assert.ok(crowd.count>10);
+    const stands=scene.getObjectByName('溪口學生加油團');
+    assert.equal(stands.children.length,6);
+    for(const name of ['uniform-boy','uniform-girl']){
+      const body=stands.getObjectByName(name);
+      assert.ok(body.isInstancedMesh&&body.count>10&&body.material.map.isCanvasTexture);
+      assert.ok(body.geometry.attributes.uv.array.every(v=>v>=0&&v<=1));
+    }
+    const arm=crowd.instanceMatrix.array.slice();
+    update(.1,{x:0,z:35},'noon',false,false);
+    assert.notDeepEqual(crowd.instanceMatrix.array,arm);
     const rain=scene.children[0].children.find(o=>o.isLineSegments);
     for(const [sky,roof,visible] of [['noon',false,false],['rain',false,true],['rain',true,false],['night',false,false]]){
       update(.07,{x:5,z:-8},sky,roof,false);
@@ -80,5 +101,5 @@ try{
     }
     assert.ok(rain.geometry.getAttribute('position').array.every(Number.isFinite));
   }
-}finally{Object.assign(globalThis,saved);}
+}finally{hooks.deregister();Object.assign(globalThis,saved);}
 console.log('PASS season: spectators, weather, sheltered corridors');

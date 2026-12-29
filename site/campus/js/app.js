@@ -8454,6 +8454,6 @@ if (window.KART_M0) {
   const { initScene } = southTrial
     ? await import('../../south-b1-scene.js?build=20261219-manual10')
     : await import(window.KART_M1 ? '../../drive-scene.js?build=20261102-features1' : '../../m0-scene.js');
-  await initScene({ THREE, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, ground, groundAt, getWeather:()=>timeKey, stepLighting:stepTime });
+  await initScene({ THREE, makeBlockPerson, scene, renderer, camera, orbit, floors, rooms, raised, wallRuns, BASE, mx, mz, ground, groundAt, getWeather:()=>timeKey, stepLighting:stepTime });
   if (southTrial) document.getElementById('loading').remove();
 }

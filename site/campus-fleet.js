@@ -1,3 +1,4 @@
+import {CUP_PACE} from './drive-config.js';
 import { DOOR, KART_CONFIG } from './south-b1-route.js?build=20261219-manual10';
 
 const angle = value => Math.atan2(Math.sin(value), Math.cos(value));
@@ -8,11 +9,11 @@ export function campusDriver(outdoor, upper, index = 0) {
     const fast = state.surface === 'outdoor-campus';
     const look = fast ? Math.max(1.5, Math.min(3, 1 + state.speed * .21)) : 1.26;
     let target = { x: state.x + 2, z: DOOR.z };
-    let pace = 5.0;
+    let pace = index===0 ? CUP_PACE.basement : 5.0;
     if (state.s !== undefined) {
       target = path(state.s + look);
       const here = path(state.s), future = path(state.s + (fast ? 5.8 : 2.2));
-      pace = fast ? [8.7, 8.5, 8.9, 8.25][index] : [3.6, 3.55, 3.69, 3.5][index];
+      pace = fast ? [CUP_PACE.outdoor, 8.5, 8.9, 8.25][index] : [3.6, 3.55, 3.69, 3.5][index];
       if (!fast && index === 0) {
         // Carry speed up straight ramps and ease off ahead of real bends.
         const bend = Math.max(Math.abs(angle(future.yaw - here.yaw)),
@@ -21,7 +22,7 @@ export function campusDriver(outdoor, upper, index = 0) {
       }
       if (fast) {
         const turning = Math.abs(angle(future.yaw - here.yaw));
-        pace = Math.min(pace, 4.6 / (.51 + turning));
+        if(index!==0||turning>CUP_PACE.straightLimit)pace = Math.min(pace, 4.6 / (.51 + turning));
         if (here.half >= 1.85 && future.half >= 1.85 && turning < .09) {
           const side = [-.25, .58, -.62, .20][index];
           target = { x: target.x + Math.cos(target.yaw) * side, z: target.z - Math.sin(target.yaw) * side };

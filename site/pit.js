@@ -57,7 +57,7 @@ export function installPit({storage,QA}){
     }
     const card=document.createElement('button');card.className='course';card.dataset.route=id;
     card.setAttribute('aria-pressed',String(selected));
-    card.innerHTML='<div class="scene"><img alt="" src="'+src+'"><canvas width="200" height="130" aria-label="路線圖"></canvas></div><div class="courseText"><strong>'+name+'</strong><b>'+info+'</b><p>'+note+'</p><small></small></div>';
+    card.innerHTML='<div class="scene"><img alt="'+name+'實景" src="'+src+'"><canvas width="200" height="130" aria-label="路線圖"></canvas></div><div class="courseText"><strong>'+name+'</strong><b>'+info+'</b><p>'+note+'</p><small></small></div>';
     drawMap(card.querySelector('canvas'),route);
     card.onclick=()=>{
       dialog.close();
@@ -67,7 +67,8 @@ export function installPit({storage,QA}){
     $('#routes').append(card);
   }
   $('#pickTrack').onclick=()=>{
-    for(const card of $('#routes').children)card.querySelector('small').textContent=LAPS+' 圈最佳　'+record(card.dataset.route,storage,QA);
+    for(const card of dialog.querySelectorAll('button.course'))card.querySelector('small').textContent=LAPS+' 圈最佳　'+record(card.dataset.route,storage,QA);
     dialog.showModal();dialog.scrollTop=0;
+    dialog.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   };
 }

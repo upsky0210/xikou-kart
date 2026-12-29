@@ -161,3 +161,24 @@ console.log('PASS edge correction, consecutive corner preview, gradual braking a
   assert.equal(tick(),false);
   console.log('PASS sustained collision requires drive intent and no displacement; pause freezes rescue');
 }
+
+const {InputState,KEY_ACTION}=await import('../site/drive-core.js');
+for(const [right,left] of [['ArrowRight','ArrowLeft'],['KeyD','KeyA'],['pointer:1','pointer:2']]){
+  const keys=new InputState();
+  keys.set('pedal','throttle');keys.set(right,KEY_ACTION[right]??'right');
+  keys.set(left,KEY_ACTION[left]??'left');keys.set(right,'right');
+  assert.deepEqual(keys.value(),{throttle:true,brake:false,handbrake:false,left:true,right:false});
+  keys.set(left,null);
+  assert.ok(keys.value().right&&!keys.value().left);
+  keys.set(right,'left');
+  assert.ok(keys.value().left&&!keys.value().right&&keys.value().throttle);
+  keys.clear();assert.ok(!Object.values(keys.value()).some(Boolean));
+}
+for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const side of [-1,1]){
+  const car=createState({x:0,z:0,yaw});
+  car.speed=6;car.steering=-side*.4;
+  step(car,{manual:true,left:side>0,right:side<0,throttle:true},DRIVE.fixedStep,grid,null,DRIVE);
+  assert.ok((car.yaw-yaw)*side>0);
+  assert.ok((car.x*Math.cos(yaw)-car.z*Math.sin(yaw))*side>0);
+}
+console.log('PASS latest held steering, key repeats, sliding, release and immediate turn on four headings');

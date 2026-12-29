@@ -1,3 +1,4 @@
+import { prepareStaticScene } from './scene-utils.js';
 import { trafficBasement } from './campus/js/basement.js?build=20261116-south-b1';
 import { BLEND, DOOR, GATES, GRADE, HALF_LANE, HALL, RAMP_RUN, SURFACES, UPPER_Y, surfaceHeight } from './south-b1-route.js?build=20261219-manual10';
 
@@ -200,7 +201,8 @@ export function addSouthWorld(T, scene, joinX = null, openStart = false) {
       capture(box(i % 2 ? concrete : stripes, .23, .8, .6, x, 1.6, DOOR.z - 1.5 + .6 * i));
     }
   }
-  return { boxes, markers: addTrialMarkers(T, group, GATES) };
+  prepareStaticScene(T,group,true);
+  return { group, boxes, markers: addTrialMarkers(T, group, GATES) };
 }
 
 export function addTrialMarkers(T, group, gates) {

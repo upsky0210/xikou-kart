@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Version game assets
         run: python3 tools/stamp-version.py "$GITHUB_SHA"
       - name: Check static assets
@@ -45,6 +48,8 @@ jobs:
         run: node tools/verify-perf.mjs
       - name: Check terrain edge and reverse recovery
         run: node tools/verify-recovery.mjs
+      - name: Check four-car stage finish and steering priority
+        run: node tools/verify-campus-final.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload game

@@ -134,5 +134,6 @@ export function addNorthWorld(T, scene, continueUp = false) {
     for (const sign of [-1, 1]) box(trim, .29, h - header, .05, x, HALL.y + (h - header) / 2, z + sign * (doorWidth / 2 + .026));
   }
   if (!continueUp) box(retaining, .22, .72, 3.4, NORTH_SAMPLES.at(-1).x, UPPER_Y + .35, westDoor);
-  return { boxes, walls, markers: addTrialMarkers(T, group, NORTH_GATES) };
+  prepareStaticScene(T,group,true);
+  return { group, boxes, walls, markers: addTrialMarkers(T, group, NORTH_GATES) };
 }

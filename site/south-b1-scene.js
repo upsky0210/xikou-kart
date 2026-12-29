@@ -1,3 +1,10 @@
+import {RENDER} from './render-config.js';
+import {qualityRatio,adaptiveResolution,coatDetail} from './render-budget.js';
+import {buildRival} from './rival-detail.js';
+import {studentCrowd} from './student-crowd.js';
+import {distanceRect,distanceSegment} from './track-config.js';
+import {bindDriveButtons} from './drive-buttons.js';
+import {playerDirectionInput} from './recovery-core.js';
 import { InputState, KEY_ACTION, SpatialGrid } from './drive-core.js?build=20261101-items1';
 import { buildKart } from './kart-model.js?build=20261101-items1';
 import { prepareStaticScene } from './scene-utils.js?build=20261219-manual10';
@@ -69,9 +76,9 @@ export async function initScene(api) {
   // The indoor ramps cross the exterior straights at driver height.
   const indoor = new T.Group();
   scene.add(indoor);
-  const { boxes, markers } = addSouthWorld(T, indoor, north?.JOIN_X ?? null, full);
+  const { boxes, markers, group:southGroup } = addSouthWorld(T, indoor, north?.JOIN_X ?? null, full);
   const walls = [];
-  let exteriorGround;
+  let exteriorGround,outdoorGroup;
   if (outdoorWorld) {
     // Fill the stair and ramp openings using the same world-space grass UVs.
     const outline = api.ground.geometry.parameters.shapes.getPoints();
@@ -80,16 +87,24 @@ export async function initScene(api) {
     exteriorGround.position.y = api.ground.position.y - .02;
     scene.add(exteriorGround);
     const prefix = outdoorWorld.addOutdoorWorld(api);
+    outdoorGroup=prefix.group;
     boxes.push(...prefix.boxes);
     walls.push(...prefix.walls);
     markers.unshift(...prefix.markers);
   }
-  for (const section of [northWorld?.addNorthWorld(T, indoor, stage), upperWorld?.addUpperWorld(T, indoor)]) {
+  const northSection=northWorld?.addNorthWorld(T, indoor, stage);
+  for (const section of [northSection, upperWorld?.addUpperWorld(T, indoor)]) {
     if (!section) continue;
     boxes.push(...section.boxes);
     markers.push(...section.markers);
     walls.push(...section.walls);
   }
+  const wave=full?studentCrowd(T,scene,api.makeBlockPerson,(x,z,r)=>
+    !outdoor.OUTDOOR_SAMPLES.some(p=>(x-p.x)**2+(z-p.z)**2<(r+p.half)**2)
+    &&!boxes.some(b=>b.y1<2&&b.y2>0&&distanceRect(x,z,b)<r)
+    &&!walls.some(w=>w.y1<2&&w.y2>0&&distanceSegment(x,z,w)<r)):null;
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastWave=0;
   const initialPassed = upperOnly ? GATES.length + north.NORTH_GATES.length - north.STAGE_GATES.length : 0;
   const trial = createTrial(boxes, north, walls, { initialPassed, stopAtFinish: stage, outdoor, manual });
   const { state } = trial;
@@ -99,7 +114,13 @@ export async function initScene(api) {
   for (const child of scene.children) {
     if (!child.isLight) child.matrixWorldAutoUpdate = false;
   }
-  function addKart(id) {
+  let quality='auto';
+  try{
+    const saved=localStorage.getItem('xikou-kart.quality');
+    if(['low','medium','high'].includes(saved))quality=saved;
+  }catch{}
+  const adaptive=adaptiveResolution();
+  function makeKart(id) {
     const model = buildKart(T, id, { faceStyle: 'premium' });
     model.driver.scale.y = .88; // Match the clearance below the classroom fixtures.
     // Batch rigid parts in car-local space, leaving wheel and steering pivots free.
@@ -107,19 +128,24 @@ export async function initScene(api) {
     model.car.remove(...moving);
     prepareStaticScene(T, model.car, full);
     model.car.add(...moving);
+    return model;
+  }
+  function addKart(id,rival=false){
+    const model=rival?buildRival(T,id,quality==='low',()=>makeKart(id)):makeKart(id);
     model.car.scale.setScalar(TRIAL_KART_SCALE);
     scene.add(model.car);
     return model;
   }
   const player = addKart('cat');
+  const setCoat=coatDetail(player.car);
   const rivals = full && !solo ? ['beagle', 'raccoon', 'koala'].map((id, i) => ({
     trial: createTrial(boxes, north, walls, { stopAtFinish: true, outdoor, spawn: i + 1, spatial: trial.spatial }),
-    input: competition.campusDriver(outdoor, north, i + 1), model: addKart(id),
+    input: competition.campusDriver(outdoor, north, i + 1), model: addKart(id,true),
   })) : [];
   const fleet = competition?.createCampusFleet(trial, rivals);
   orbit.enabled = false;
   renderer.shadowMap.enabled = false;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+  renderer.setPixelRatio(qualityRatio(quality,devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
   camera.fov = 62;
   camera.updateProjectionMatrix();
@@ -156,17 +182,18 @@ export async function initScene(api) {
   const input = new InputState();
   const steeringAssist = full && !manual ? competition.campusDriver(outdoor, north) : null;
   function advanceRace(dt) {
-    const controls = input.value();
+    const controls = { ...input.value(), manual: true };
     // Holding the accelerator follows the marked route through tight turns.
     // Steering, braking or drifting gives the player direct control.
     const assist = steeringAssist && controls.throttle && !controls.left && !controls.right
       && !controls.brake && !controls.handbrake;
-    if (fleet) fleet.advance(dt, assist ? steeringAssist : controls);
-    else trial.advance(dt, controls);
+    const drive = assist ? steeringAssist : s => playerDirectionInput(s,controls);
+    if (fleet) fleet.advance(dt, drive);
+    else trial.advance(dt, drive);
   }
   let snap = true;
   function reset(restart = false) {
-    input.clear();
+    clearInput();
     if (restart && fleet) fleet.restart();
     else if (restart) trial.restart();
     else if (!fleet || !trial.complete) trial.reset();
@@ -183,15 +210,10 @@ export async function initScene(api) {
     input.set(event.code, action);
   });
   addEventListener('keyup', event => input.set(event.code, null));
-  addEventListener('blur', () => input.clear());
-  document.addEventListener('visibilitychange', () => input.clear());
-  for (const button of ui.querySelectorAll('[data-drive]')) {
-    button.onpointerdown = event => {
-      button.setPointerCapture(event.pointerId);
-      input.set(event.pointerId, button.dataset.drive);
-    };
-    button.onlostpointercapture = event => input.set(event.pointerId, null);
-  }
+  const clearButtons=bindDriveButtons(ui,'data-drive',input,()=>{});
+  function clearInput(){input.clear();clearButtons();}
+  addEventListener('blur',clearInput);
+  document.addEventListener('visibilitychange',clearInput);
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -355,7 +377,7 @@ export async function initScene(api) {
       wheel.tire.rotation.x += pose.speed * dt / (.28 * TRIAL_KART_SCALE);
       wheel.hub.rotation.x = wheel.tire.rotation.x;
     }
-    steeringWheel.rotation.z = -pose.steering;
+    if(steeringWheel)steeringWheel.rotation.z = -pose.steering;
   }
   let last = performance.now();
   const toPlayer = new T.Vector3(), toRival = new T.Vector3();
@@ -374,9 +396,13 @@ export async function initScene(api) {
     if (element.textContent !== value) element.textContent = value;
   }
   function frame(now) {
-    const dt = Math.min(KART_CONFIG.maxFrameTime, (now - last) / 1000);
+    const elapsed=(now-last)/1000;
+    const dt = Math.min(KART_CONFIG.maxFrameTime, elapsed);
     last = now;
-    if (document.hidden) return requestAnimationFrame(frame);
+    if (document.hidden){adaptive.reset();return requestAnimationFrame(frame);}
+    const ratio=adaptive.sample(elapsed,renderer.getPixelRatio(),quality==='auto'&&!trial.complete);
+    if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio);
+    setCoat(ratio>RENDER.detailRatio);
     if (!harness?.externalStep) advanceRace(dt);
     const playerPose = trial.renderPose();
     drawKart(player, playerPose, dt);
@@ -385,13 +411,28 @@ export async function initScene(api) {
       const pose = rival.trial.renderPose();
       const retired = rival.trial.complete && pose.speed === 0;
       rival.model.car.visible = !retired && !blocksPlayer(pose);
-      if (rival.model.car.visible) drawKart(rival.model, pose, dt);
+      if(rival.model.car.visible){
+        const distanceSq=(pose.x-playerPose.x)**2+(pose.z-playerPose.z)**2+(pose.groundHeight-playerPose.groundHeight)**2;
+        rival.model.detail(distanceSq,quality,ratio);
+        drawKart(rival.model,pose,dt);
+      }
     }
     markers.forEach((marker, index) => { marker.visible = index === trial.passed; });
     indoor.visible = state.surface !== 'outdoor-campus' && state.surface !== 'outdoor-courtyard';
+    // The gym floor encloses the finish. Skip lower race geometry there,
+    // but restore it immediately on the corridor, on reset and on restart.
+    const inGym=['gym-4f','stage-4f','stage-ramp'].includes(state.surface);
+    southGroup.visible=!inGym;
+    if(northSection)northSection.group.visible=!inGym;
+    if(outdoorGroup)outdoorGroup.visible=!inGym;
     indoorCuts.value = indoor.visible;
     if (exteriorGround) exteriorGround.visible = !indoor.visible;
     updateVisibility(camera.position);
+    if(wave){
+      const animate=!still&&now-lastWave>RENDER.waveMs;
+      wave(animate?now/1000:null,state);
+      if(animate)lastWave=now;
+    }
     setText(location, outdoor?.outdoorSurface(state.surface)?.label ??
       north?.northSurface(state.surface)?.label ?? names[SURFACES.findIndex(s => s.id === state.surface)]);
     const count = trial.gates.length - initialPassed;

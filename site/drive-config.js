@@ -20,3 +20,7 @@ export const SPAWNS = {
   north: {label:'北側通道', pixel:[1100,95], yaw:Math.PI/2},
   east: {label:'東側通道', pixel:[1820,700], yaw:0},
 };
+
+// Target pace for throttle-only line following in the stage cup (m/s, radians).
+// Manual acceleration, steering, top speeds and AI pace are independent.
+export const CUP_PACE=Object.freeze({outdoor:10.6,basement:6.5,straightLimit:.05});

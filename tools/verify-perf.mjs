@@ -41,7 +41,7 @@ for(let x=-40;x<=40;x+=2)for(let z=-36;z<=36;z+=2){
 }
 assert.ok(nearby({x:0,z:0},5).length<boxes.length/2);
 assert.equal(nearby({x:1,z:-1},7.01),boxes);
-assert.deepEqual(['low','medium','high','auto'].map(mode=>qualityRatio(mode,2)),[.7,.9,1.5,1.5]);
+assert.deepEqual(['low','medium','high','auto'].map(mode=>qualityRatio(mode,2)),[.7,.9,1.5,1.25]);
 assert.equal(qualityRatio('high',1),1);
 console.log('PASS M3 camera grid boundaries, long-ray fallback and quality limits');
 
@@ -64,3 +64,19 @@ for(const {id} of RACERS){
 }
 assert.ok(maxTriangles<3500);
 console.log('PASS compact rival rendering, max triangles:',maxTriangles);
+
+const {adaptiveResolution,coatDetail}=await import('../site/render-budget.js');
+const {RENDER}=await import('../site/render-config.js');
+const adaptive=adaptiveResolution();
+let autoRatio=1;
+for(let i=0;i<300;i++)autoRatio=adaptive.sample(1/60,autoRatio,true);
+assert.equal(autoRatio,1);
+for(let i=0;i<300;i++)autoRatio=adaptive.sample(1/20,autoRatio,false);
+assert.equal(autoRatio,1);
+for(let i=0;i<300;i++)autoRatio=adaptive.sample(1/20,autoRatio,true);
+assert.equal(autoRatio,RENDER.minRatio);
+const head=new T.Group(),fur=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),1);
+fur.name='instanced-short-fur';head.add(fur);
+const toggle=coatDetail(head);
+toggle(false);assert.ok(head.visible&&!fur.visible);toggle(true);assert.ok(fur.visible);
+console.log('PASS adaptive resolution, fixed mode, player coat detail and quality floor');

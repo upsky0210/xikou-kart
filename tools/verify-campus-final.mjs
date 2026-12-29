@@ -37,3 +37,18 @@ assert.equal(fleet.finishes.length, 4);
 assert.ok(fleet.entries.every(({ trial }) => trial.complete && trial.state.surface === 'stage-4f'));
 for (let i = 0; i < 40; i++) fleet.advance(1 / 40, { throttle: true });
 assert.ok(fleet.entries.every(({ trial }) => trial.state.speed === 0 && trial.state.collisions === 0));
+
+// A manual directional input must not be overwritten by the edge follower.
+for(const surface of ['outdoor-campus','outdoor-courtyard']){
+  const point=outdoor.OUTDOOR_SAMPLES.find(p=>p.surface===surface&&p.s>8&&
+    Math.abs(p.yaw-outdoor.outdoorPose(p.s+1).yaw)<.001);
+  for(const side of [-1,1]){
+    const t=createTrial([],upper,[],{outdoor,stopAtFinish:true});
+    const offset=side*(point.half-.21),yaw=point.yaw+side*.12;
+    Object.assign(t.state,point,{x:point.x+Math.cos(point.yaw)*offset,
+      z:point.z-Math.sin(point.yaw)*offset,yaw,speed:5,steering:-side*.3});
+    t.advance(1/120,{manual:true,throttle:true,left:side>0,right:side<0});
+    assert.ok((t.state.yaw-yaw)*side>0,surface+' manual steering priority');
+  }
+}
+console.log('PASS stage cup manual steering at both outdoor and courtyard edges');

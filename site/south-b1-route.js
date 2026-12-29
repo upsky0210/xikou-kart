@@ -228,9 +228,10 @@ export function createTrial(boxes, continuation = null, walls = [], {
         controls = typeof resolveInput === 'function' ? resolveInput(current) : resolveInput;
         return controls;
       }, (previous, next) => {
+        const steering = controls.manual && (controls.left || controls.right);
         // Slide along narrow outdoor edges instead of rejecting all motion.
         if (outdoor && (next.surface === 'outdoor-courtyard' || next.surface === 'outdoor-entry')) {
-          const p = outdoor.projectOutdoor(next.x, next.z, next.s);
+          const p = road(next) ?? outdoor.projectOutdoor(next.x, next.z, next.s);
           if (p && p.error > p.half - .32 && next.speed > 0) {
             const center = outdoor.outdoorPose(p.s);
             const nx = Math.cos(center.yaw), nz = -Math.sin(center.yaw);
@@ -240,16 +241,18 @@ export function createTrial(boxes, continuation = null, walls = [], {
               const correction = Math.min(outward, p.error - p.half + .32);
               next.x -= side * nx * correction;
               next.z -= side * nz * correction;
-              const delta = center.yaw - side * .12 - next.yaw;
-              const turn = cfg.fixedStep * 3.2;
-              next.yaw += Math.max(-turn, Math.min(turn, Math.atan2(Math.sin(delta), Math.cos(delta))));
-              if (side * next.steering > 0) next.steering = 0;
+              if (!steering) {
+                const delta = center.yaw - side * .12 - next.yaw;
+                const turn = cfg.fixedStep * 3.2;
+                next.yaw += Math.max(-turn, Math.min(turn, Math.atan2(Math.sin(delta), Math.cos(delta))));
+                if (side * next.steering > 0) next.steering = 0;
+              }
             }
           }
         }
         let result = road(next);
         if (outdoor && controls.throttle && !controls.brake && !controls.handbrake) {
-          if (!manual && next.surface === 'outdoor-campus' && result?.surface === 'outdoor-campus' && next.speed > 0 && result.error > result.half - .8) {
+          if (!manual && !steering && next.surface === 'outdoor-campus' && result?.surface === 'outdoor-campus' && next.speed > 0 && result.error > result.half - .8) {
             guideEdge(next, result, previous);
             result = road(next);
           }

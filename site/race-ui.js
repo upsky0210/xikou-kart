@@ -1,3 +1,4 @@
+import {bindDriveButtons} from './drive-buttons.js';
 import {installRaceShow} from './race-show-ui.js?build=m43';
 import {installGarage} from './garage-ui.js?build=m8';
 import {installPit} from './pit.js?build=m4';
@@ -57,7 +58,8 @@ $('#dayNightToggle').onclick=()=>{
   send('lighting',{time:keys[(keys.indexOf(lightingTime)+1)%keys.length]});
 };
 const inMenu=()=>!started||paused||helpOpen||boardOpen||finished;
-function flush(){inputs.clear();for(const b of document.querySelectorAll('[data-action]'))b.classList.remove('pressed');send('clear');}
+const clearButtons=bindDriveButtons(document,'data-action',inputs,syncInput,()=>!inMenu());
+function flush(){inputs.clear();clearButtons();send('clear');}
 function syncInput(){if(!inMenu())send('input',{input:inputs.value()});}
 function toast(text){$('#toast').textContent=text;$('#toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('on'),2400);}
 const show=installRaceShow(send,gates,ACTIVE_ROUTE);
@@ -234,11 +236,6 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{if(KEY_ACTION[e.code]){inputs.set(`key:${e.code}`,null);syncInput();}});
 addEventListener('blur',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(started&&!finished)setPause(true);}});
-for(const button of document.querySelectorAll('[data-action]')){
-  button.addEventListener('pointerdown',e=>{e.preventDefault();if(inMenu())return;button.setPointerCapture(e.pointerId);inputs.set(`pointer:${e.pointerId}`,button.dataset.action);button.classList.add('pressed');syncInput();});
-  const release=e=>{inputs.set(`pointer:${e.pointerId}`,null);if(![...inputs.sources.values()].includes(button.dataset.action))button.classList.remove('pressed');syncInput();};
-  button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);button.addEventListener('contextmenu',e=>e.preventDefault());
-}
 addEventListener('message',e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin||e.data?.source!=='kart-drive')return;const data=e.data;
   if(data.type==='loadFailed'&&!ready){

@@ -49,7 +49,8 @@ const atPixel=p=>nearestOnCourtyard((p[0]-1100)/18,(p[1]-700)/18).distance;
 const slowFrom=atPixel([490,1700]),slowTo=atPixel([1010,1335]);
 export function courtyardSlowAt(x,z){const s=nearestOnCourtyard(x,z).distance;return s>=slowFrom&&s<=slowTo;}
 const levels=[[[487,1180],0],[[487,936],1.2],[[735,690],1.2],[[945,690],0],[[900,960],0],[[735,960],1.2],[[684,1280],1.2],[[720,1505],0]].map(([p,y])=>({s:atPixel(p),y}));
-export function courtyardHeightAt(x,z){const s=nearestOnCourtyard(x,z).distance;for(let i=1;i<levels.length;i++){const a=levels[i-1],b=levels[i];if(s>=a.s&&s<=b.s)return a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s);}return 0;}
+export function courtyardHeightAt(x,z){return courtyardHeightAtDistance(nearestOnCourtyard(x,z).distance);}
+export function courtyardHeightAtDistance(s){for(let i=1;i<levels.length;i++){const a=levels[i-1],b=levels[i];if(s>=a.s&&s<=b.s)return a.y+(b.y-a.y)*(s-a.s)/(b.s-a.s);}return 0;}
 export function courtyardPoseAt(distance){const d=((distance%length)+length)%length,s=segments.find(s=>s.start+s.length>=d)||segments.at(-1),t=(d-s.start)/s.length,x=s.ax+t*s.dx,z=s.az+t*s.dz;return{x,z,y:courtyardHeightAt(x,z),yaw:Math.atan2(s.dx,s.dz),distance:d};}
 const count=Math.ceil(length/.45),points=Array.from({length:count},(_,i)=>{const p=courtyardPoseAt(i*length/count);return[p.x*18+1100,p.z*18+700];});points.push([...points[0]]);
 export const COURTYARD_ROUTE={id:'courtyard',label:'C · 走廊中庭',short:'走廊中庭',status:'可比賽',color:'#81bf9d',width:2.8,closed:true,points,checkpoints:Array.from({length:28},(_,i)=>Math.floor(i*count/28)),description:'從操場經西側穿堂、走廊與中庭，再沿南側坡道回到操場。走廊與坡道不限速。',notes:['使用原校園場景，保留校舍、池塘與主題牆','四段緩坡銜接 1.2 公尺走廊高差','走廊窄道自由控制速度；獨立排行與個人最佳幽靈']};

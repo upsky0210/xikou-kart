@@ -42,11 +42,12 @@
   </section>
   <div hidden><select id="trackSelect"><option value="grand">全校大巡迴</option><option value="field">操場環線</option><option value="campus">校園巡迴</option><option value="courtyard">走廊中庭</option></select><p id="racerNote"></p><small id="loadHint"></small><div class="start-note"><span></span></div></div>
   <dialog id="tracks" aria-labelledby="trackHeading"><header><h2 id="trackHeading">選擇賽道</h2><button data-close>✕ 關閉</button></header>
-    <a id="stageRace" href="campus/index.html?style=block&amp;drive=1&amp;track=campus-final">
-      <strong>全校盃・四樓舞台衝線</strong><span>操場 → 中庭 → 地下室 → 二、三樓 → 四樓活動中心</span>
-      <b>四車出發 ↗</b>
-    </a>
-    <div id="routes"></div></dialog>
+    <div id="routes">
+      <a id="stageRace" class="course" data-route="campus-final" href="campus/index.html?style=block&amp;drive=1&amp;track=campus-final">
+        <div class="scene"><img alt="四樓活動中心球場和紅幕舞台" src="tracks/campus-final.jpg"></div>
+        <div class="courseText"><strong>全校盃・四樓舞台衝線</strong><b>50 光門 · 單程</b><p>操場、中庭、地下室，直上四樓舞台</p><small>四車出發 ↗</small></div>
+      </a>
+    </div></dialog>
   <dialog id="garageBox" aria-label="車庫"><header><h2>車庫與校園</h2><button data-close>✕ 關閉</button></header>
     <button id="itemPractice" type="button" hidden>先練習校園道具</button><button id="previewKart">展示所選車手與賽車</button><button id="previewCampus">巡覽校園</button><a href="roster.html">查看所有動物造型 ↗</a><a href="campus-preview.html">賽道勘查 ↗</a><a href="campus/index.html?style=block&amp;drive=1&amp;track=campus-final">全校盃・四樓舞台衝線 ↗</a>
     <p id="ghostSummary"></p></dialog>

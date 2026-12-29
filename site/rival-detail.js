@@ -1,3 +1,4 @@
+import {RENDER} from './render-config.js';
 import {getRacer} from './racer-catalog.js?build=m56';
 import {buildKart} from './kart-model.js?build=m56';
 
@@ -55,22 +56,22 @@ export function compactKart(T,id){
   return new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true}));
 }
 
-export function buildRival(T,id,low){
+export function buildRival(T,id,low,build=()=>buildKart(T,id)){
   const car=new T.Group(),small=compactKart(T,id);
   car.add(small);
   let full=null,compact=true;
   function prepare(){
     if(full)return;
-    full=buildKart(T,id);car.add(full.car);full.car.visible=false;
+    full=build();car.add(full.car);full.car.visible=false;
   }
   if(!low)prepare();
   function detail(distanceSq,mode,ratio){
-    const near=mode==='high'?21:mode==='medium'?9:13;
-    const threshold=near+(compact?0:3);
-    compact=mode==='low'||(mode==='auto'&&ratio<=.75)||distanceSq>threshold*threshold;
+    const near=mode==='high'?RENDER.nearHigh:mode==='medium'?RENDER.nearMedium:RENDER.nearAuto;
+    const threshold=near+(compact?0:RENDER.hysteresis);
+    compact=mode==='low'||(mode==='auto'&&ratio<=RENDER.detailRatio)||distanceSq>threshold*threshold;
     if(!compact)prepare();
     small.visible=compact;
     if(full)full.car.visible=!compact;
   }
-  return {profile:getRacer(id),car,detail,get wheels(){return compact?[]:full.wheels;}};
+  return {profile:getRacer(id),car,detail,get steeringWheel(){return compact?null:full.steeringWheel;},get wheels(){return compact?[]:full.wheels;}};
 }

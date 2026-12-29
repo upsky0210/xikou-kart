@@ -33,6 +33,7 @@
   font: inherit;
   font-weight: 700;
 }
+#south-trial .trial-touch button.pressed { background:#ffdc55; color:#102e39; }
 #south-trial :is(button, a):focus-visible { outline: 3px solid #f6d271; }
 #south-trial button:active { background: #3a6069; }
 .trial-guide { bottom: 17px; left: 50%; transform: translateX(-50%); text-align: center; width: max-content; max-width: calc(100vw - 32px); }

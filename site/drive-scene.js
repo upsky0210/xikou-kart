@@ -5,7 +5,8 @@ import {createPack} from './race-pack.js?build=m5';
 import {racingLine} from './racing-line.js?build=m5';
 import {createLaneAssist} from './lane-assist.js?build=assist1';
 import {standings,flyover} from './race-show.js?build=m43';
-import {cameraCandidates,qualityRatio as ratioFor} from './render-budget.js?build=m3';
+import {RENDER} from './render-config.js';
+import {cameraCandidates,adaptiveResolution,coatDetail,qualityRatio as ratioFor} from './render-budget.js?build=m3';
 import {groundTilt,playerDirectionInput,TrackRecovery} from './recovery-core.js?build=recovery1';
 import {SPEED_PRESENTATION as SPEED_VIEW,M2} from './speed-feedback-config.js?build=m1-perf1';
 import {DirectionMonitor,RocketStart} from './race-features.js?build=20261102-features1';
@@ -29,15 +30,19 @@ import { RaceSession, makeGates } from './race-core.js?build=20261102-features1'
 import { buildRaceDecor } from './race-decor.js?build=20261102-features1';
 import { GhostRecorder, validGhost, ghostPose } from './ghost-core.js?build=20261102-features1';
 import { cancelDrift } from './effects-core.js?build=20261102-features1';
-import { courtyardHeightAt,nearestOnCourtyard } from './courtyard-route.js?build=20261102-features1';
+import { courtyardHeightAt,courtyardHeightAtDistance,nearestOnCourtyard } from './courtyard-route.js?build=20261102-features1';
 import { COURTYARD_DRIVE,ElevationGrid,wallHeight,addCourtyardSurface } from './courtyard-world.js?build=20261102-features1';
 
 export async function initScene(api){
   const {THREE:T,scene,renderer,camera,orbit,floors,rooms}=api;
-  const elevated=['courtyard','grand'].includes(ROUTE_ID),cfg=elevated?COURTYARD_DRIVE:DRIVE,heightAt=ROUTE_ID==='grand'?(x,z)=>nearestOnCourtyard(x,z).error<2?courtyardHeightAt(x,z):0:elevated?courtyardHeightAt:()=>0;
+  const elevated=['courtyard','grand'].includes(ROUTE_ID),cfg=elevated?COURTYARD_DRIVE:DRIVE,heightAt=ROUTE_ID==='grand'?grandHeight:elevated?courtyardHeightAt:()=>0;
+  function grandHeight(x,z){
+    const hit=nearestOnCourtyard(x,z);
+    return hit.error<2?courtyardHeightAtDistance(hit.distance):0;
+  }
   if(elevated)floors.find(f=>f.id==='1F').ceil.visible=true;
   const optimization=prepareStaticScene(T,scene,true);
-  renderer.shadowMap.enabled=false;renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=false;renderer.setPixelRatio(ratioFor('auto',devicePixelRatio));renderer.setSize(innerWidth,innerHeight);
   orbit.enabled=false;camera.fov=58;camera.updateProjectionMatrix();
   const send=(type,data={})=>parent.postMessage({source:'kart-drive',type,...data},location.origin);
   const f1=floors.find(f=>f.id==='1F'),D=window.CAMPUS;
@@ -104,7 +109,7 @@ export async function initScene(api){
   for(let i=0;i<8;i++){dummy.rotation.set(0,0,0);dummy.position.set(sx,.115,sz-1.75+i*.5);dummy.updateMatrix();startStripe.setMatrixAt(i,dummy.matrix);}scene.add(startStripe);
 
   const decor=buildRaceDecor(T,scene,obstacles,walls,staticCameraBoxes);
-  const updateFestival=festival(T,scene,route,obstacles,walls,decor);
+  const updateFestival=festival(T,scene,route,obstacles,walls,decor,api.makeBlockPerson);
   const grid=elevated?new ElevationGrid(obstacles,walls,heightAt):new SpatialGrid(obstacles,walls),spawns=Object.fromEntries(Object.entries(SPAWNS).map(([k,v])=>{const[x,z]=world(v.pixel);return[k,{x,z,yaw:v.yaw}];}));
   if(elevated){spawns.north={...nearestOnCourtyard(...world([675,1100]))};spawns.east={...nearestOnCourtyard(...world([1100,825]))};}
   const itemWorld=ITEMS_ENABLED?new ItemWorld(T,scene):null,clearItemLine=itemBlocker(obstacles,walls);let itemRace=null;
@@ -129,6 +134,7 @@ export async function initScene(api){
   const state=createState(spawns.field),simulation=new FixedSimulation(state,grid,bounds,cfg),local=new InputState();let remote={};
   let {car,body,wheels,steeringWheel,driver,head,profile}=buildKart(T,'cat',{faceStyle:'premium'});scene.add(car);
   const shadow=new T.Mesh(new T.CircleGeometry(.90,32),new T.MeshBasicMaterial({color:'#1b2e37',transparent:true,opacity:.19,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.125;shadow.scale.set(.85,1.25,1);scene.add(shadow);
+  let setCoat=coatDetail(car);
   let ghostModel=car.clone(true);const ghostMaterial=new T.MeshBasicMaterial({color:'#75e9ec',transparent:true,opacity:.28,depthWrite:false});
   ghostModel.traverse(o=>{if(o.isMesh)o.material=ghostMaterial;});ghostModel.visible=false;scene.add(ghostModel);
   const flames=[];
@@ -144,6 +150,7 @@ export async function initScene(api){
       const geometries=new Set(),materials=new Set();old.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);materials.add(o.material);}});
       for(const g of geometries)g.dispose();for(const m of materials){m.map?.dispose();m.dispose();}
       ({car,body,wheels,steeringWheel,driver,head,profile}=buildKart(T,id,id==='cat'?{faceStyle:'premium'}:{}));scene.add(car);for(const f of flames)car.add(f);
+      setCoat=coatDetail(car);
       ghostModel=car.clone(true);for(const o of [...ghostModel.children])if(o.name==='boost-flame')o.removeFromParent();
       ghostModel.traverse(o=>{if(o.isMesh)o.material=ghostMaterial;});ghostModel.visible=false;scene.add(ghostModel);
     }
@@ -153,7 +160,11 @@ export async function initScene(api){
   const sparkCount=24,spark=new T.InstancedMesh(new T.SphereGeometry(.05,4,3),new T.MeshBasicMaterial({color:'#ffe19a'}),sparkCount),sparkDummy=new T.Object3D();scene.add(spark);spark.visible=false;
   const sparkHistory=[];let lastSpark=0;
 
-  function input(){return {manual:true,...Object.fromEntries(['throttle','brake','left','right','handbrake'].map(k=>[k,!!local.value()[k]||!!remote[k]]))};}
+  function input(){
+    const keys=local.value(),turn=remote.left||remote.right?remote:keys;
+    return {manual:true,throttle:keys.throttle||!!remote.throttle,brake:keys.brake||!!remote.brake,
+      handbrake:keys.handbrake||!!remote.handbrake,left:!!turn.left,right:!!turn.right};
+  }
   function clearInputs(){laneAssist.reset();local.clear();remote={};simulation.clear();cancelDrift(state);}
   const trackSafe=[];
   for(let i=0;i<120;i++){
@@ -246,11 +257,12 @@ export async function initScene(api){
     if(m.type==='garage'){garage=true;garageStart=performance.now();previewOrbit=false;}
   });
 
+  const adaptive=adaptiveResolution();
   let qualityMode='auto',perf=null;
   function applyQuality(mode){
     if(!['auto','low','medium','high'].includes(mode))return;
     qualityMode=mode;
-    qualityFrames=qualityTime=0;
+    adaptive.reset();
     const ratio=ratioFor(mode,devicePixelRatio);
     if(ratio!==renderer.getPixelRatio()){
       perf?.quality(renderer.getPixelRatio(),ratio,performance.now(),'manual: '+mode);
@@ -258,7 +270,7 @@ export async function initScene(api){
     }
     qualityRatio=ratio;
   }
-  let cameraSnap=true,last=performance.now(),lastSend=0,lastMetrics=0,samples=[],qualityFrames=0,qualityTime=0,qualityRatio=Math.min(devicePixelRatio,1.5);
+  let cameraSnap=true,last=performance.now(),lastSend=0,lastMetrics=0,samples=[],qualityRatio=ratioFor('auto',devicePixelRatio);
   const target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray();
   const nearbyBoxes=cameraCandidates(staticCameraBoxes);
   const chase=new T.Vector3();
@@ -278,6 +290,7 @@ export async function initScene(api){
     insideCorridor=covered;
     const unwinding=Math.abs(turnLead)>.005&&(Math.abs(view.lead)<Math.abs(turnLead)||view.lead*turnLead<0);
     const response=unwinding?18:M2.turnResponse;
+    if(view.lead*turnLead<0)turnLead=0;
     turnLead=cameraSnap?view.lead:turnLead+(view.lead-turnLead)*(1-Math.exp(-response*dt));
     if(covered)turnLead=Math.max(-M2.coveredLead,Math.min(M2.coveredLead,turnLead));
     const fov=view.fov;if(Math.abs(camera.fov-fov)>.1){camera.fov+=(fov-camera.fov)*Math.min(1,dt*SPEED_VIEW.camera.fovResponse);camera.updateProjectionMatrix();}
@@ -395,22 +408,16 @@ export async function initScene(api){
     if(!playing||intro>0)car.visible=true;
     if(playing&&intro>0)flyover(camera,gates,intro);else if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
     if(perf)perf.endStage('cameraMs',cameraStarted);
-    updateFestival(paused?0:elapsed,state,api.getWeather?.(),insideCorridor,qualityMode==='low'||qualityRatio<=.75);
+    setCoat(!playing||qualityRatio>RENDER.detailRatio);
+    updateFestival(paused?0:elapsed,state,api.getWeather?.(),insideCorridor,qualityMode==='low'||qualityRatio<=RENDER.detailRatio);
     api.stepLighting?.(Math.min(elapsed,.1));
     const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);
-    // Reduce fill cost on slower devices without changing physics or input rate.
-    if(qualityMode==='auto'&&!intro&&playing&&!paused&&!document.hidden&&elapsed>0&&elapsed<1){
-      qualityFrames++;qualityTime+=elapsed;
-      if(qualityTime>=2){
-        if(qualityFrames/qualityTime<28&&qualityRatio>.65){
-          const oldRatio=qualityRatio;
-          qualityRatio=Math.max(.65,qualityRatio-.25);
-          perf?.quality(oldRatio,qualityRatio,now);
-          renderer.setPixelRatio(qualityRatio);
-        }
-        qualityFrames=qualityTime=0;
-      }
-    }else qualityFrames=qualityTime=0;
+    const nextRatio=adaptive.sample(elapsed,qualityRatio,qualityMode==='auto'&&!intro&&playing&&!paused);
+    if(nextRatio!==qualityRatio){
+      perf?.quality(qualityRatio,nextRatio,now);
+      renderer.setPixelRatio(nextRatio);
+      qualityRatio=nextRatio;
+    }
     if(elapsed>0)samples.push(elapsed);if(samples.length>180)samples.shift();
     const syncStarted=perf?.mark();
     if(now-lastSend>75){

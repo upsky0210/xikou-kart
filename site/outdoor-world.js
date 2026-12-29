@@ -36,5 +36,5 @@ export function addOutdoorWorld({ THREE: T, scene, floors, mx, mz }) {
     boxes.push(baseOnly({ x1: mx(x1), z1: mz(z1), x2: mx(x2), z2: mz(z2), y1: 0, y2: 3.4 }));
   }
   walls.push(...floor.segs.filter(s => s.h > .15).map(s => baseOnly(wallHeight(s))));
-  return { boxes, walls, markers: addTrialMarkers(T, group, OUTDOOR_GATES) };
+  return { group, boxes, walls, markers: addTrialMarkers(T, group, OUTDOOR_GATES) };
 }

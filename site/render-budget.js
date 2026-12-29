@@ -1,3 +1,4 @@
+import {RENDER} from './render-config.js';
 // Expand each box by the maximum indexed reach. Every segment starting in
 // a cell and shorter than that reach can only hit boxes stored in the cell.
 export function cameraCandidates(boxes) {
@@ -19,8 +20,27 @@ export function cameraCandidates(boxes) {
 }
 
 export function qualityRatio(mode,dpr){
-  const ceiling=Math.min(dpr,1.5);
-  if(mode==='low')return Math.min(ceiling,.7);
-  if(mode==='medium')return Math.min(ceiling,.9);
-  return ceiling;
+  return Math.min(dpr,RENDER[mode]??RENDER.auto);
+}
+
+export function adaptiveResolution(){
+  let frames=0,seconds=0;
+  function reset(){frames=seconds=0;}
+  function sample(elapsed,ratio,active){
+    if(!active||elapsed<=0||elapsed>=1){reset();return ratio;}
+    frames++;seconds+=elapsed;
+    if(seconds<RENDER.sampleSeconds)return ratio;
+    const slow=frames/seconds<RENDER.minFps;
+    reset();
+    return slow&&ratio>RENDER.minRatio?Math.max(RENDER.minRatio,ratio-RENDER.ratioStep):ratio;
+  }
+  return {reset,sample};
+}
+
+// Fur strands are separate instanced meshes. Keep the sculpt and painted
+// coat at every quality, and only toggle the tiny strands when necessary.
+export function coatDetail(car){
+  const fibers=[];
+  car.traverse(o=>{if(o.isInstancedMesh&&/fur|fuzz|fluff|fibers/.test(o.name))fibers.push(o);});
+  return enabled=>{for(const o of fibers)o.visible=enabled;};
 }

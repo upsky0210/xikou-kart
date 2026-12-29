@@ -7,9 +7,22 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const toward=(v,target,step)=>v<target?Math.min(target,v+step):Math.max(target,v-step);
 export class InputState {
   constructor(){this.sources=new Map();}
-  set(id,action){if(action)this.sources.set(id,action);else this.sources.delete(id);}
+  set(id,action){
+    if(this.sources.get(id)===action)return; // Key auto-repeat cannot reclaim steering.
+    this.sources.delete(id);
+    if(action)this.sources.set(id,action);
+  }
   clear(){this.sources.clear();}
-  value(){const set=new Set(this.sources.values());return{throttle:set.has('throttle'),brake:set.has('brake'),left:set.has('left'),right:set.has('right'),handbrake:set.has('handbrake')};}
+  value(){
+    // Map insertion order gives priority to the most recent held direction.
+    const keys={throttle:false,brake:false,left:false,right:false,handbrake:false};
+    for(const action of this.sources.values()){
+      if(action==='left'||action==='right'){
+        keys.left=action==='left';keys.right=!keys.left;
+      }else keys[action]=true;
+    }
+    return keys;
+  }
 }
 
 export const KEY_ACTION={KeyW:'throttle',ArrowUp:'throttle',KeyS:'brake',ArrowDown:'brake',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'handbrake'};
@@ -84,15 +97,11 @@ export function step(s,input,dt,grid,bounds,cfg=DRIVE){
   const correcting=direction*s.steering<0;
   // Only assisted manual races supply assistYaw (including zero).
   // Drop the old steering lock on release or reversal, then turn in normally.
-  if(manual&&input.assistYaw!==undefined&&!input.handbrake&&!input.brake&&
-      (returning||correcting))s.steering=0;
+  if(manual&&(correcting||(returning&&input.assistYaw!==undefined&&!input.handbrake&&!input.brake)))s.steering=0;
   const steerRate=returning?cfg.steeringReturnRate*(manual?2:1):
-    correcting?cfg.counterSteeringRate*(manual?2.5:1):cfg.steeringRate;
+    correcting&&!manual?cfg.counterSteeringRate:cfg.steeringRate;
   const targetSteer=direction*maxSteer*(s.drifting?cfg.driftSteeringMultiplier:1);
-  // Use the normal turn-in rate for any time left after crossing center.
-  if(manual&&correcting&&Math.abs(s.steering)<steerRate*dt){
-    s.steering=toward(0,targetSteer,cfg.steeringRate*(dt-Math.abs(s.steering)/steerRate));
-  }else s.steering=toward(s.steering,targetSteer,steerRate*dt);
+  s.steering=toward(s.steering,targetSteer,steerRate*dt);
   if(direction&&!s.drifting&&s.speed>cfg.turnSpeed)s.speed=toward(s.speed,cfg.turnSpeed,cfg.turnDeceleration*dt);
   const yawLimit=cfg.yawRateLow+(cfg.yawRateHigh-cfg.yawRateLow)*steerFactor;
   s.yaw+=clamp(s.speed/cfg.wheelbase*Math.tan(s.steering),-yawLimit,yawLimit)*dt;
@@ -107,7 +116,7 @@ export function step(s,input,dt,grid,bounds,cfg=DRIVE){
     maxImpact=Math.max(maxImpact,Math.abs(Math.sin(s.yaw)*c.nx+Math.cos(s.yaw)*c.nz));collision=true;
   }
   // Keep the last safe pose if a tight corner cannot be resolved. Never tunnel.
-  if(contacts(s,grid,cfg).some(c=>c.depth>.005)){Object.assign(s,previous);collision=true;maxImpact=1;}
+  if(collision&&contacts(s,grid,cfg).some(c=>c.depth>.005)){Object.assign(s,previous);collision=true;maxImpact=1;}
   if(bounds){const x=clamp(s.x,bounds.x1+1.1,bounds.x2-1.1),z=clamp(s.z,bounds.z1+1.1,bounds.z2-1.1);if(x!==s.x||z!==s.z){s.x=x;s.z=z;collision=true;maxImpact=1;}}
   if(collision){
     cancelDrift(s);s.boostRemaining=0;
