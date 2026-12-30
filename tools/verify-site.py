@@ -23,7 +23,7 @@ for p in site.rglob('*'):
         if not target.exists():missing.append(f'{p.relative_to(site)} -> {ref}')
 if missing:raise SystemExit('\n'.join(missing))
 assert (site/'play.html').is_file()
-for track in ('field','campus','courtyard','grand','campus-final'):
+for track in ('field','campus','courtyard','grand','campus-final','after','sky','reverse','sprint'):
     assert (site/'tracks'/f'{track}.jpg').read_bytes().startswith(b'\xff\xd8\xff'), track
 assert 'play.html' in (site/'index.html').read_text(encoding='utf-8')
 assert (site/'campus/vendor/three/LICENSE').is_file()

@@ -1,5 +1,6 @@
 // Keep top speed, hitboxes and route rules identical for every driver.
 export const talents={
+  hare:['輕巧煞車','braking',1.08],dormouse:['追風加速','boostAccelerationMultiplier',1.06],
   cat:['靈巧回正','steeringReturnRate',1.1],
   giraffe:['高速轉向','yawRateHigh',1.05],
   koala:['穩穩煞車','braking',1.1],
@@ -21,9 +22,16 @@ export const paints=[
   ['葡萄','#9252d7',25],['冠軍金','#ffae1b',50]
 ];
 export const styles=[['經典',null,0],['拉力賽','#fff7df',20],['星際翼','#42e6ff',40]];
+export const parts={paint:paints,style:styles,
+  wheels:[['原廠胎',null,0],['金環競速胎','#ffbd34',20],['極光胎','#65ffe0',30]],
+  helmet:[['不戴帽',null,0],['海洋安全帽','#2989df',25],['火焰安全帽','#f05238',35]],
+  jersey:[['原廠服',null,0],['綠色隊服','#06ae89',15],['紫色隊服','#a758e6',25]]};
+export const experience=s=>s.finishes*50+s.wins*30+s.hits*5;
+export function level(s){return 1+Math.floor(experience(s)/200);}
 export const badges=[
   ['初次衝線',s=>s.finishes>0],['冠軍車手',s=>s.wins>0],['四線通關',s=>s.routes.length===4],
-  ['動物隊長',s=>s.drivers.length===8],['神射手',s=>s.hits>=3],['改裝達人',s=>s.owned.length>=3]
+  ['動物隊長',s=>s.drivers.length>=8],['神射手',s=>s.hits>=3],['改裝達人',s=>s.owned.length>=3],
+  ['全員到齊',s=>s.drivers.length>=10],['資深車手',s=>level(s)>=3]
 ];
 export function readCollection(raw){
   let d;
@@ -31,14 +39,14 @@ export function readCollection(raw){
   const s={};
   for(const key of ['coins','finishes','wins','hits'])s[key]=Number.isSafeInteger(d?.[key])&&d[key]>=0?d[key]:0;
   for(const key of ['owned','drivers','routes'])s[key]=Array.isArray(d?.[key])?[...new Set(d[key].filter(v=>typeof v==='string'))]:[];
-  for(const [kind,list] of [['paint',paints],['style',styles]]){
+  for(const [kind,list] of Object.entries(parts)){
     const i=d?.[kind];
     s[kind]=Number.isInteger(i)&&list[i]&&(list[i][2]===0||s.owned.includes(kind+i))?i:0;
   }
   return s;
 }
 export function equip(s,kind,i){
-  const part=(kind==='paint'?paints:kind==='style'?styles:[])[i];
+  const part=Object.hasOwn(parts,kind)&&parts[kind][i];
   if(!part||!Number.isInteger(i))return false;
   if(part[2]&&!s.owned.includes(kind+i)){
     if(s.coins<part[2])return false;

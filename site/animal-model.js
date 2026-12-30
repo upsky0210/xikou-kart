@@ -7,6 +7,13 @@ import { getRacer } from './racer-catalog.js?build=20261102-features1';
 import { addSculptedFace } from './sculpted-face.js?build=20261102-features1';
 export function buildAnimal(T,id,options={}){
   const profile=getRacer(id);
+  if(profile.id==='hare'||profile.id==='dormouse'){
+    const body={...profile,id:profile.id==='hare'?'bunny':'hamster'};
+    const model=options.faceStyle==='toon'?buildToonRacer(T,body):buildSculptedRacer(T,body);
+    model.driver.userData.racer=id;
+    if(options.faceStyle!=='toon')model.head.userData.faceStyle='premium-'+id+'-v3';
+    return model;
+  }
   if(WILDLIFE_IDS.includes(profile.id))return buildWildlifeRacer(T,profile);
   if(!options.faceStyle||options.faceStyle==='premium')return profile.id==='cat'?buildPremiumCat(T,profile):buildSculptedRacer(T,profile);
   if(options.faceStyle==='toon')return buildToonRacer(T,profile);

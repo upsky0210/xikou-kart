@@ -53,7 +53,9 @@ jobs:
       - name: Check terrain edge and reverse recovery
         run: node tools/verify-recovery.mjs
       - name: Check championship and classroom races
-        run: node tools/verify-meet.mjs
+        run: |
+          node tools/verify-meet.mjs
+          node tools/verify-expansion.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload game

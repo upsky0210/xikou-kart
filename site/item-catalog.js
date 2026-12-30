@@ -6,13 +6,17 @@ export const ITEMS=Object.freeze({
   eraser:{id:'eraser',name:'橡皮擦',color:'#ef9fb8',note:'擦掉水彩與減速，短暫免疫'},
   glue:{id:'glue',name:'膠水瓶',color:'#edce76',note:'往後留下膠水區，經過會減速'},
   plane:{id:'plane',name:'紙飛機',color:'#9ac9e3',note:'向前追蹤一位對手'},
+  whistle:{id:'whistle',name:'體育哨',color:'#ffc542',note:'清除減速，獲得兩秒保護'},
+  bus:{id:'bus',name:'校車票',color:'#ffdd58',note:'落後時加速更久，最多 3 秒'},
   bell:{id:'bell',name:'下課鈴',color:'#edbd59',note:'先響鈴提示，再讓附近對手減速'},
 });
 export const CORE_ITEMS=Object.freeze(['milk','chalk','water','ruler','eraser','glue']);
-export const ITEM_IDS=Object.freeze(Object.keys(ITEMS));
-export const itemIds=count=>count===6?[...CORE_ITEMS]:[...ITEM_IDS];
+export const ITEM_IDS=Object.freeze([...CORE_ITEMS,'plane','bell']);
+export const itemIds=count=>count===10?[...ITEM_IDS,'whistle','bus']:count===6?[...CORE_ITEMS]:[...ITEM_IDS];
 export function itemIcon(id){
   const paths={
+    whistle:'<circle cx="22" cy="39" r="17" fill="#ffb722"/><path d="M16 23h41v11L31 48z" fill="#ffe975"/><circle cx="22" cy="39" r="9" fill="#cd6537"/><path d="M27 16V5M36 18l8-10" stroke="#fff" stroke-width="4"/>',
+    bus:'<rect x="7" y="12" width="50" height="39" rx="8" fill="#ffd344"/><path d="M12 21h40v16H12z" fill="#175067"/><path stroke="#ffd344" stroke-width="3" d="M32 20v19"/><circle cx="18" cy="51" r="6" fill="#263549"/><circle cx="46" cy="51" r="6" fill="#263549"/>',
     milk:'<path fill="#f9fcff" d="M23 16h18v8l6 8v25H17V32l6-8z"/><path fill="#6cb6e8" d="M23 8h18v10H23zM18 35h28v14H18z"/><path fill="#fff" d="M27 38h10v8H27z"/>',
     chalk:'<path fill="#fff4e8" d="m14 43 27-29 10 10-27 29z"/><path fill="#efb3bf" d="m41 14 4-4 10 10-4 4zM14 43l10 10-14 4z"/><circle fill="#eab5ba" cx="44" cy="48" r="3"/><circle fill="#eab5ba" cx="52" cy="40" r="2"/>',
     water:'<path fill="#f9dfac" d="M14 18q27-17 40 8 7 21-16 29-15 4-27-11-10-14 3-26z"/><circle fill="#ef8eae" cx="23" cy="22" r="6"/><circle fill="#79b9e3" cx="42" cy="24" r="6"/><circle fill="#9a83d3" cx="45" cy="42" r="6"/><circle fill="#74c6b4" cx="26" cy="45" r="6"/><circle fill="#fff7e7" cx="17" cy="34" r="5"/>',

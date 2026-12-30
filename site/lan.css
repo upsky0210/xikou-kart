@@ -59,3 +59,6 @@ body.online :is(#pause,#help){display:none}
  #lan li{gap:5px;padding:5px;font-size:16px}
  #lan li img{width:32px;height:auto}
 }
+#lanClimb:not([hidden]),#lanInvite summary{display:block;color:#005952;padding:8px;font-size:18px;text-align:center;cursor:pointer}
+.climb-lan :is(.area-chip,.speed-panel,.map-panel,.spawn-panel,.keyboard-hint,#effectsHud,#raceHud,#countdown,#speedHud,#mapHud,#startScreen,.race-show,.game-header,.boost-hud,#minimap){display:none!important}
+.climb-lan #lanLive{bottom:10px}

@@ -8,6 +8,7 @@
 !tools/
 !tools/fixtures/
 !tools/fixtures/*-collisions.json
+!tools/fixtures/climb-world.json.gz
 **/*.key
 **/*.pem
 **/*.pfx

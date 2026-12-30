@@ -1,7 +1,7 @@
 import { ROUTES } from './track-config.js?build=20261102-features1';
 const query=new URLSearchParams(typeof location==='undefined'?'':location.search);
 export const ITEMS_ENABLED=query.get('items')==='1';
-export const ITEM_COUNT=query.get('itemset')==='6'?6:8;
+export const ITEM_COUNT=query.get('itemset')==='10'?10:query.get('itemset')==='6'?6:8;
 export const ROUTE_ID=['campus','courtyard','grand'].includes(query.get('track'))?query.get('track'):'field';
 export const ACTIVE_ROUTE=ROUTES[ROUTE_ID];
 export const LAPS=query.get('laps')==='1'?1:2;

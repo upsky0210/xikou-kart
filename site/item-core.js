@@ -9,7 +9,7 @@ export class ItemRace {
   constructor({actors,boxes=[],heightAt=()=>0,clearLine=()=>true,seed=7,count=8,autoPlayer=false}){
     this.time=0;this.running=true;this.actors=actors;this.boxes=boxes;this.heightAt=heightAt;this.clearLine=clearLine;this.seed=seed>>>0;this.ids=itemIds(count);this.autoPlayer=autoPlayer;
     this.projectiles=[];this.traps=[];this.waves=[];this.events=[];this.sequence=0;
-    for(const a of actors){a.state.itemEffects=newItemEffects();a.item=null;a.cooldown=0;a.readyAt=0;a.pickups=new Map();a.previous={x:a.state.x,z:a.state.z};a.stats={pickups:0,uses:0,hits:0,received:0,blocks:0};}
+    for(const a of actors){a.state.itemEffects=newItemEffects();a.item=null;a.reserve=null;a.cooldown=0;a.readyAt=0;a.pickups=new Map();a.previous={x:a.state.x,z:a.state.z};a.stats={pickups:0,uses:0,hits:0,received:0,blocks:0};}
   }
   random(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
   actor(id){return this.actors.find(a=>a.id===id);}
@@ -17,7 +17,7 @@ export class ItemRace {
   floor(a){return this.heightAt(a.state.x,a.state.z);}
   visible(a,b){return Math.abs(this.floor(a)-this.floor(b))<.45&&this.clearLine({x:a.state.x,z:a.state.z,y:this.floor(a)+.8},{x:b.state.x,z:b.state.z,y:this.floor(b)+.8});}
   emit(type,actor,item,target=null){this.events.push({seq:++this.sequence,time:this.time,type,actor,item,target});if(this.events.length>40)this.events.shift();}
-  draw(rank,total){const weights=rank===1&&total>1?ITEM_WEIGHTS.lead:rank===total&&total>1?ITEM_WEIGHTS.last:ITEM_WEIGHTS.middle,sum=this.ids.reduce((n,id)=>n+weights[id],0);let r=this.random()*sum;for(const id of this.ids){r-=weights[id];if(r<0)return id;}return this.ids.at(-1);}
+  draw(rank,total){const weights=rank===1&&total>1?ITEM_WEIGHTS.lead:rank===total&&total>1?ITEM_WEIGHTS.last:ITEM_WEIGHTS.middle,weight=id=>id==='whistle'?10:id==='bus'?(rank===total?32:rank===1?1:8):weights[id],sum=this.ids.reduce((n,id)=>n+weight(id),0);let r=this.random()*sum;for(const id of this.ids){r-=weight(id);if(r<0)return id;}return this.ids.at(-1);}
   rank(a){
     // Match the HUD's next gate distance, so circling a post cannot improve rank.
     const progress=o=>o.race?(o.race.lapTimes.length*o.race.gates.length+o.race.expected):0;
@@ -41,7 +41,8 @@ export class ItemRace {
     }
     return null;
   }
-  give(id,item,replace=false){const a=this.actor(id);if(!this.active(a)||!this.ids.includes(item)||a.item&&!replace)return false;a.item=item;a.readyAt=this.time+.7+this.random()*.7;a.stats.pickups++;this.emit('pickup',id,item);return true;}
+  give(id,item,replace=false){const a=this.actor(id);if(!this.active(a)||!this.ids.includes(item)||a.item&&!replace&&(this.ids.length<10||a.reserve))return false;
+    if(a.item&&!replace)a.reserve=item;else a.item=item;a.readyAt=this.time+.7+this.random()*.7;a.stats.pickups++;this.emit('pickup',id,item);return true;}
   hit(owner,id,item){
     const a=this.actor(id),damage=DAMAGE[item];if(!this.active(a)||!damage||owner===id)return false;const e=a.state.itemEffects;
     if(e.immune>0)return false;
@@ -62,7 +63,12 @@ export class ItemRace {
   use(id){
     const a=this.actor(id);if(!this.active(a)||!a.item||a.cooldown>this.time)return false;
     const item=a.item,s=a.state,e=s.itemEffects,fx=Math.sin(s.yaw),fz=Math.cos(s.yaw),floor=this.floor(a);
-    if(item==='water'||item==='glue'){
+    if(item==='bus'){
+      e.milk=Math.max(e.milk,1.5+Math.min(3,this.rank(a)-1)*.5);
+      s.speed=Math.min(a.cfg.maxSpeed*1.25,Math.max(0,s.speed)+2.5);
+    }else if(item==='whistle'){
+      e.slow=e.water=0;e.factor=1;e.immune=Math.max(e.immune,2);this.emit('clean',id,item);
+    }else if(item==='water'||item==='glue'){
       const p={x:s.x-fx*1.45,z:s.z-fz*1.45,y:floor+.4};
       if(Math.abs(this.heightAt(p.x,p.z)-floor)>.15||!this.clearLine({x:s.x,z:s.z,y:p.y},p))return false;
       this.traps.push({...p,y:floor,item,owner:id,born:this.time,until:this.time+5,radius:item==='water'?.8:.75,visits:new Set()});if(this.traps.length>16)this.traps.shift();
@@ -80,13 +86,13 @@ export class ItemRace {
         this.projectiles.push({...p,owner:id,item,yaw:s.yaw,range:item==='plane'?25:20,speed:item==='plane'?16:22,target:target?.id??null,born:this.time});if(this.projectiles.length>24)this.projectiles.shift();
       }else this.emit('wall',id,item);
     }
-    a.item=null;a.cooldown=this.time+.35;a.stats.uses++;this.emit('use',id,item);return true;
+    a.item=a.reserve;a.reserve=null;a.cooldown=this.time+.35;a.stats.uses++;this.emit('use',id,item);return true;
   }
   think(a){
     if(!a.ai&&!this.autoPlayer||!a.item||this.time<a.readyAt)return;
     const s=a.state,e=s.itemEffects,near=this.actors.filter(b=>b!==a&&this.active(b)&&this.visible(a,b)).map(b=>({a:b,d:distance(s,b.state),front:Math.cos(Math.atan2(b.state.x-s.x,b.state.z-s.z)-s.yaw)}));
     const front=near.some(b=>b.d<20&&b.front>.8),back=near.some(b=>b.d<9&&b.front<-.35);
-    let use=false;
+    let use=a.item==='bus'&&s.speed>2||a.item==='whistle'&&(e.slow||this.threat(a)||this.time-a.readyAt>5);
     if(a.item==='milk')use=Math.abs(s.steering)<.07&&s.speed>3&&(a.straight?.(s,12)??true);
     if(a.item==='eraser')use=e.water>0||e.slow>0||this.time-a.readyAt>7&&near.some(b=>b.d<5);
     if(a.item==='ruler')use=!e.shield&&(this.projectiles.some(p=>p.owner!==a.id&&distance(s,p)<10)||near.some(b=>b.d<7));
@@ -103,7 +109,7 @@ export class ItemRace {
     for(const a of this.actors){
       const s=a.state;if(!this.active(a))continue;
       const jumped=distance(s,a.previous)>4;
-      if(!a.item&&!jumped)for(const box of this.boxes){
+      if((!a.item||this.ids.length===10&&!a.reserve)&&!jumped)for(const box of this.boxes){
         if((a.pickups.get(box.id)??0)>this.time||Math.abs(this.floor(a)-box.y)>.35||a.race&&box.sections&&!box.sections.includes(a.race.expected%a.race.gates.length))continue;
         if(pointSegmentDistance(box,a.previous,s)<1.1){a.pickups.set(box.id,this.time+8);this.give(a.id,this.draw(this.rank(a),this.actors.length));break;}
       }
@@ -125,6 +131,6 @@ export class ItemRace {
     this.traps=this.traps.filter(p=>p.until>this.time);
     const pending=[];for(const wave of this.waves){if(this.time<wave.at){pending.push(wave);continue;}const owner=this.actor(wave.owner);for(const a of this.actors){if(a===owner||!this.active(a)||Math.abs(this.floor(a)-wave.y)>.45||distance(a.state,wave)>4)continue;if(this.clearLine({x:wave.x,z:wave.z,y:wave.y+.8},{x:a.state.x,z:a.state.z,y:this.floor(a)+.8}))this.hit(wave.owner,a.id,'bell');}}this.waves=pending;
   }
-  snapshot(id){const a=this.actor(id);return a?{enabled:true,count:this.ids.length,held:a.item,threat:this.threat(a),effects:{...a.state.itemEffects},stats:{...a.stats},boxes:this.boxes.map(b=>({id:b.id,x:b.x,z:b.z,ready:(a.pickups.get(b.id)??0)<=this.time})),events:this.events.filter(e=>e.actor===id||e.target===id).slice(-8)}:null;}
+  snapshot(id){const a=this.actor(id);return a?{enabled:true,count:this.ids.length,held:a.item,reserve:a.reserve,threat:this.threat(a),effects:{...a.state.itemEffects},stats:{...a.stats},boxes:this.boxes.map(b=>({id:b.id,x:b.x,z:b.z,ready:(a.pickups.get(b.id)??0)<=this.time})),events:this.events.filter(e=>e.actor===id||e.target===id).slice(-8)}:null;}
   stop(){this.running=false;this.projectiles=[];this.traps=[];this.waves=[];}
 }

@@ -24,13 +24,17 @@ export function qualityRatio(mode,dpr){
 }
 
 export function adaptiveResolution(){
-  let frames=0,seconds=0;
+  let frames=0,seconds=0,stable=0;
   function reset(){frames=seconds=0;}
   function sample(elapsed,ratio,active){
     if(!active||elapsed<=0||elapsed>=1){reset();return ratio;}
     frames++;seconds+=elapsed;
     if(seconds<RENDER.sampleSeconds)return ratio;
     const slow=frames/seconds<RENDER.minFps;
+    stable=frames/seconds>=57?stable+1:0;
+    if(stable>=6&&ratio<Math.min(globalThis.devicePixelRatio||1,RENDER.auto)){
+      stable=0;reset();return Math.min(globalThis.devicePixelRatio||1,RENDER.auto,ratio+.1);
+    }
     reset();
     return slow&&ratio>RENDER.minRatio?Math.max(RENDER.minRatio,ratio-RENDER.ratioStep):ratio;
   }

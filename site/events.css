@@ -1,0 +1,16 @@
+#eventRace{position:fixed;inset:0;z-index:1000;pointer-events:none;color:white;font:900 clamp(16px,2vw,22px)/1.5 "Microsoft JhengHei",sans-serif;user-select:none}
+#eventRace header,#eventRace aside,#eventRace section{background:#092d40ed;border-radius:18px;box-shadow:0 6px 22px #00152633;padding:12px 20px;position:absolute}
+#eventRace header{top:14px;left:14px;border-left:6px solid #ffdd53;font-variant-numeric:tabular-nums}
+#eventRace b,#eventRace h2{color:#ffde66}
+#eventRace a,#eventRace button{pointer-events:auto;text-decoration:none;cursor:pointer;display:inline-block;background:#f7fff8;color:#103344;font:inherit;padding:11px 18px;border-radius:14px;border:none;touch-action:none;margin:4px;box-shadow:0 4px 0 #01303c66}
+#eventRace>a{position:absolute;right:10px;top:10px}
+#eventRace aside,#eventRace section{left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center}
+#eventRace aside{bottom:104px}
+#eventRace footer{position:absolute;bottom:14px;left:10px;right:10px;display:flex}
+#eventRace footer button{min-width:min(16vw,100px);min-height:68px}
+#eventRace button[data-key=brake]{margin-left:auto}
+#eventRace button[data-key=throttle],#eventRace section button{background:#ffe166}
+#eventRace button.pressed{background:#4affbd;transform:translateY(3px)}
+#eventRace section{pointer-events:auto;top:50%;transform:translate(-50%,-50%);border:2px solid #ffe483;padding:22px}
+#eventRace h2{margin:0}
+@media(max-height:500px),(max-width:550px){#eventRace header,#eventRace aside,#eventRace section{padding:6px 10px}#eventRace aside{bottom:80px}#eventRace footer button{padding:8px 12px;min-height:50px}#eventRace header{left:5px;top:5px}#eventRace section{max-height:85vh;overflow:auto}}

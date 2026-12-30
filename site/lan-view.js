@@ -5,7 +5,7 @@ import {groundTilt} from './recovery-core.js?build=m9';
 // Room physics and item hits are resolved on the server. Only interpolate the display.
 export function lanView(T,scene,heightAt,supplies,itemWorld){
   const models=new Map(),poses=new Map();
-  let game,me,receivedAt;
+  let game,me,receivedAt,lead=0,interval=50;
   function nameplate(c){
     const canvas=document.createElement('canvas');
     canvas.width=512;canvas.height=112;
@@ -31,7 +31,10 @@ export function lanView(T,scene,heightAt,supplies,itemWorld){
   };
   function receive(packet){
     const first=!game;
-    game=packet.game;me=packet.self;receivedAt=performance.now();
+    const now=performance.now();
+    if(!first)interval=.82*interval+.18*Math.min(180,now-receivedAt);
+    lead=Math.min(.04,(packet.rtt||0)/2000);
+    game=packet.game;me=packet.self;receivedAt=now;
     actors.length=0;
     for(const c of game.cars){
       if(c.id!==me&&!models.has(c.id)){
@@ -57,7 +60,8 @@ export function lanView(T,scene,heightAt,supplies,itemWorld){
     Object.assign(state,game.state);
     for(const c of game.cars){
       // Predict only a short distance between server ticks, never through a long outage.
-      const ahead=Math.min(.075,(performance.now()-receivedAt)/1000)*c.speed;
+      const age=(performance.now()-receivedAt)/1000;
+      const ahead=(c.ms!=null||c.out?0:Math.min(.12,interval*.0015+lead,age+lead))*c.speed;
       const x=c.x+Math.sin(c.yaw)*ahead,z=c.z+Math.cos(c.yaw)*ahead;
       const p=poses.get(c.id),t=Math.hypot(p.x-x,p.z-z)>3?1:1-Math.exp(-dt*(c.id===me?50:24));
       p.x+=(x-p.x)*t;p.z+=(z-p.z)*t;

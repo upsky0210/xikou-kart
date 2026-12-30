@@ -6,7 +6,8 @@ import {roomLink} from './room-link.js?build=m99';
 
 const $=s=>document.querySelector(s);
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const mode=s=>ROUTES[s.track].short+' · '+s.laps+' 圈 · '+(s.items?s.items+' 種道具':'競速');
+const title=id=>id==='climb'?'四樓直達賽':ROUTES[id].short;
+const mode=s=>title(s.track)+' · '+s.laps+' 圈 · '+(s.items?s.items+' 種道具':'競速');
 const badge=p=>'<span class="raceNo" style="background:'+carColor(p.number)+'">'+p.number+'</span>';
 const same=(a,b)=>['track','laps','items'].every(k=>a[k]===b[k]);
 function podium(cars){
@@ -27,6 +28,7 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
       <p id="lanError" role="alert"></p>
       <form id="lanForm">
         <p id="lanCourse"></p>
+        <a id="lanClimb" href="play.html?track=climb&amp;laps=1">切換到四樓直達賽 ›</a>
         <label>車手暱稱<input id="lanName" maxlength="16" autocomplete="off" placeholder="請用暱稱，不填本名"></label>
         <button type="button" data-do="create" class="go">建立房間</button>
         <label>加入班級或同學的房間<input id="lanCode" maxlength="6" inputmode="numeric" placeholder="6 位班級碼或房號"></label>
@@ -34,6 +36,7 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
         <p>班級碼自動分組，房號指定小組。加入後自動切換賽道。短暫斷線時會保留車位 30 秒。</p>
       </form>
       <section id="lanRoom"></section>
+      <details id="lanInvite" hidden><summary>掃碼加入房間</summary><div></div></details>
     </dialog>
     <aside id="lanLive" hidden><b></b> <small></small><div></div></aside>
     <nav id="lanActions" hidden><button id="lanStop">結束本場</button><button id="lanExit">退出</button></nav>
@@ -59,7 +62,11 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
     lost=lastOK=seq=rtt=0;$('#lanRetry').hidden=true;remember(null);
     stopRace();
   }
+  const invite=$('#lanInvite');
+  $('#lanClimb').hidden=settings.track==='climb';
+  dialog.addEventListener('close',()=>{if(!running&&!auth&&!redirecting&&settings.track==='climb')location.replace('play.html');});
   function show(reason=''){
+    invite.hidden=true;
     form.hidden=false;box.replaceChildren();error(reason);
     $('#lanTitle').textContent='連線競賽';$('#lan header button').textContent='關閉';
     $('#lanCourse').textContent=getRacer(profile().driver).name+' · '+mode(settings);
@@ -72,7 +79,7 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
   }
   function switchCourse(s,join){
     if(!remember(join||auth)){
-      clear();show('這台裝置無法保留房間，請先改選「'+ROUTES[s.track].short+'」再加入。');return;
+      clear();show('這台裝置無法保留房間，請先改選「'+title(s.track)+'」再加入。');return;
     }
     const u=new URL(location.href);
     for(const [k,v] of Object.entries({track:s.track,laps:s.laps,mode:s.items?'items':'duel',items:s.items?1:0,itemset:s.items||8}))u.searchParams.set(k,v);
@@ -82,6 +89,11 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
     const host=room.host===room.self,people=room.players.filter(o=>!o.out);
     const wait=room.phase==='waiting',mine=player(),done=room.phase==='results';
     const results=room.game?.cars||[];
+    invite.hidden=!wait;
+    if(wait&&invite.dataset.code!==room.code){
+      invite.dataset.code=room.code;
+      import('./invite.js').then(({showCodes})=>showCodes(invite.querySelector('div'),invite.dataset.code));
+    }
     form.hidden=true;
     $('#lanTitle').textContent=wait?(room.group?'第 '+room.group+' 組 · ':'')+'房號 '+room.code:done?'本場成績':'已衝線 · 等待其他車手';
     $('#lan header button').textContent='離開房間';
@@ -94,8 +106,8 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
     }).join('');
     const ok=people.length>=2&&people.every(p=>p.ready&&!p.offline);
     const board=room.board?.length?'<h3>本房同賽道最佳成績</h3><ol>'+room.board.map(r=>'<li><strong>'+escape(r.name)+'</strong>'+formatTime(r.ms/1000)+'</li>').join('')+'</ol>':'';
-    const tracks=['field','campus','courtyard','grand'].filter(id=>id!==settings.track)
-      .map(id=>'<button data-do="back" data-track="'+id+'">'+ROUTES[id].short+'</button>').join('');
+    const tracks=['field','campus','courtyard','grand',...(!room.group&&settings.laps===1&&!settings.items?['climb']:[])].filter(id=>id!==settings.track)
+      .map(id=>'<button data-do="back" data-track="'+id+'">'+title(id)+'</button>').join('');
     const again='<div class="lanAgain"><button data-do="back" class="go">原賽道再戰</button><details><summary>換賽道</summary>'+tracks+'</details></div>';
     const html='<p>'+mode(room.settings)+'　'+people.length+'/4 人</p>'+(done?podium(results):'')+
       (done&&host?again:'')+'<ol>'+ranking+'</ol>'+
@@ -112,7 +124,7 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
         lastRender='';
       }
       $('#lanStop').hidden=room.self!==room.host;
-      frame({self:room.self,game,driver:player().driver});
+      frame({self:room.self,game,rtt,driver:player().driver});
       live.querySelector('b').textContent=(room.group?'第 '+room.group+' 組 · ':'')+'房號 '+room.code+' · 你是 '+player().number+' 號車';
       live.querySelector('small').textContent=rtt?Math.round(rtt)+' ms':'';
       const order=game.cars.filter(c=>!c.out||c.ms!=null).map((c,i)=>'<span>'+(i+1)+'　'+badge(c)+' '+escape(c.name)+(c.ms?' 🏁':'')+'</span>').join('');
@@ -183,7 +195,7 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
     if(busy||pending)return;
     const name=$('#lanName').value.trim(),code=$('#lanCode').value.trim();
     if(!name)return error('請輸入車手暱稱。');
-    if(action==='join'&&!/^\d{6}$/.test(code))return error('請6 位班級碼或房號。');
+    if(action==='join'&&!/^\d{6}$/.test(code))return error('請輸入 6 位班級碼或房號。');
     unlock();schedule({action,name,code,...settings,...profile()});
   }
   form.onsubmit=e=>{e.preventDefault();enter('join');};
@@ -206,8 +218,13 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
   return {
     ready(){
       $('#openLan').disabled=false;
+      const params=new URL(location.href),join=params.searchParams.get('join');
+      if(join){params.searchParams.delete('join');history.replaceState(null,'',params);}
       let saved;
       try{saved=JSON.parse(sessionStorage.getItem(key));}catch{}
+      if(!saved&&(/^\d{6}$/.test(join)||settings.track==='climb')){
+        show();$('#lanCode').value=join||'';$('#lanName').focus();return;
+      }
       if(saved?.join){
         remember(null);show();$('#lanCode').value=saved.join;$('#lanName').value=saved.name;enter('join');
       }else if(saved?.code&&saved.token){

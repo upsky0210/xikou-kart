@@ -17,7 +17,8 @@ export class ItemHud {
     if(this.held!==item?.held){this.held=item?.held;const info=ITEMS[this.held];this.root.querySelector('.item-art').innerHTML=itemIcon(this.held);this.root.querySelector('.item-name').textContent=info?.name??'找發光文具盒';this.button.setAttribute('aria-label',info?`使用${info.name}：${info.note}`:'尚無道具，尋找發光文具盒');this.button.title=info?.note??'經過發光文具盒取得校園用品';}
     this.alert.hidden=!active||!item?.threat;
     if(!this.alert.hidden)this.alert.textContent=ITEMS[item.threat].name+'！'+(item.effects.shield?'防護中':item.held==='ruler'?'快用透明尺':'快閃開');
-    const e=item?.effects??{},labels=[];if(e.milk>0)labels.push(`牛奶加速 ${e.milk.toFixed(1)}s`);if(e.shield>0)labels.push(`防護 ${e.shield.toFixed(1)}s`);if(e.water>0)labels.push(`水彩 ${e.water.toFixed(1)}s`);else if(e.slow>0)labels.push(`減速 ${e.slow.toFixed(1)}s`);else if(e.immune>0)labels.push('道具保護中');
+    const e=item?.effects??{},labels=[];
+    if(item?.count===10)labels.push('備用 · '+(ITEMS[item.reserve]?.name||'空格'));if(e.milk>0)labels.push(`牛奶加速 ${e.milk.toFixed(1)}s`);if(e.shield>0)labels.push(`防護 ${e.shield.toFixed(1)}s`);if(e.water>0)labels.push(`水彩 ${e.water.toFixed(1)}s`);else if(e.slow>0)labels.push(`減速 ${e.slow.toFixed(1)}s`);else if(e.immune>0)labels.push('道具保護中');
     this.root.querySelector('.item-effect').textContent=labels.join(' · ');this.splash.style.opacity=active?String(Math.min(1,(e.water??0)/.5)):0;
     for(const event of item?.events??[])if(event.seq>this.lastEvent){this.lastEvent=event.seq;
       if(active&&!this.motion.matches&&event.type==='pickup'&&event.item===item.held){

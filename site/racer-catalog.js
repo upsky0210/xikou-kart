@@ -7,6 +7,8 @@ export const RACERS=Object.freeze([
   {id:'horse',name:'寶馬',nickname:'小栗',icon:'🐴',fur:'#ba8559',light:'#ffe8bd',dark:'#684b3d',paint:'#a9b7e4',accent:'#e9b657',suit:'#8d9fd4',number:'06',note:'一撮小鬃毛，迎著風慢慢長大。'},
   {id:'sheep',name:'羊妹',nickname:'綿綿',icon:'🐑',fur:'#fff1db',light:'#fff9ec',dark:'#b99c89',paint:'#efb1ce',accent:'#a18cc7',suit:'#ce8fb4',number:'07',note:'奶油捲羊毛配黑色長臉，綿綿輕快過彎。'},
   {id:'boar',name:'山豬',nickname:'栗丸',icon:'🐗',fur:'#9c8373',light:'#e4c3aa',dark:'#614d46',paint:'#bd9bd2',accent:'#f1aa69',suit:'#9d80b7',number:'08',note:'小獠牙配大笑臉，勇敢向前出發。'},
+  {id:'hare',name:'雪兔',nickname:'小雪',icon:'🐇',fur:'#f9eee8',light:'#fffdf4',dark:'#c27677',paint:'#ef7498',accent:'#644c97',suit:'#e9759a',number:'09',note:'長耳朵聽見起跑聲，煞車輕巧。'},
+  {id:'dormouse',name:'睡鼠',nickname:'栗子',icon:'🐹',fur:'#bf8456',light:'#ffe6ba',dark:'#80462c',paint:'#708ced',accent:'#fbab44',suit:'#316aaf',number:'10',note:'圓圓的臉頰，擅長出彎衝刺。'},
 ]);
 export const RACER_REPLACEMENTS=Object.freeze({hamster:'koala',macaque:'raccoon',bunny:'giraffe',meerkat:'giraffe'});
 export const getRacer=id=>RACERS.find(r=>r.id===(RACER_REPLACEMENTS[id]||id))||RACERS[0];

@@ -49,7 +49,11 @@ function draw(canvas,track,players){
 
 let meet,timer,busy=false,actionError='';
 function render(next){
-  if(next?.code!==meet?.code)$('#rooms').replaceChildren();
+  if(next?.code!==meet?.code){
+    $('#rooms').replaceChildren();
+    if(next)import('./invite.js').then(({showCodes})=>showCodes($('#codes'),next.code));
+    else $('#codes').replaceChildren();
+  }
   meet=next;
   $('#setup').hidden=!!meet;$('#meet').hidden=!meet;
   if(!meet)return;

@@ -84,7 +84,10 @@ export function startServer(port=5190,host='127.0.0.1',{clientOrigin='',publicHo
       if(isAbsolute(rel)||rel.startsWith('..')||!mime)return end(404);
       let bytes=await readFile(file);
       if(!staticOnly&&rel==='play.html')bytes=bytes.toString().replace('<head>','<head><meta name="kart-lan" content="1">');
-      if(localTeacher&&rel==='play.html')bytes=bytes.replace('<head>','<head><meta name="kart-teacher" content="1">');
+      if(localTeacher&&(rel==='play.html'||rel==='teacher.html')){
+        const ips=host==='0.0.0.0'&&!tls?Object.values(networkInterfaces()).flat().filter(a=>a.family==='IPv4'&&!a.internal).map(a=>'http://'+a.address+':'+req.socket.localPort+'/'):[];
+        bytes=bytes.toString().replace('<head>','<head><meta name="kart-teacher" content="1"><meta name="kart-invites" content="'+ips.join(' ')+'">');
+      }
       if(rel==='teacher.html')res.setHeader('Content-Security-Policy',"frame-ancestors 'none'");
       res.setHeader('Content-Type',mime);end(200,bytes);
     }catch{end(404);}
@@ -117,7 +120,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const server=startServer(port,lan||publicHost?'0.0.0.0':'127.0.0.1',{publicHost,tls,clientOrigin:process.env.KART_CLIENT_ORIGIN});
   server.on('error',e=>{console.error(e.code==='EADDRINUSE'?'連線伺服器已啟動或連接埠被占用。':e.message);process.exitCode=1;});
   server.on('listening',()=>{
-    if(!publicHost)console.log('溪口卡丁車 M13   '+(tls?'https':'http')+'://127.0.0.1:'+port+'/');
+    if(!publicHost)console.log('溪口卡丁車 M19   '+(tls?'https':'http')+'://127.0.0.1:'+port+'/');
     if(lan&&!publicHost&&!tls)console.log('教師控制台 http://127.0.0.1:'+port+'/teacher.html');
     if(publicHost)console.log('連線競賽 https://'+publicHost+'/');
     if(lan&&!publicHost&&!tls)for(const addr of Object.values(networkInterfaces()).flat()){

@@ -1,5 +1,7 @@
 import {lanView} from './lan-view.js?build=m9';
 import {festival} from './campus-festival.js?build=m8';
+import {trackEffects} from './track-effects.js';
+import {fitGear} from './gear.js';
 import {driverConfig,dressKart,paints} from './garage-core.js?build=m8';
 import {buildRival} from './rival-detail.js?build=m56';
 import {createPack} from './race-pack.js?build=m5';
@@ -35,6 +37,7 @@ import { courtyardHeightAt,courtyardHeightAtDistance,nearestOnCourtyard } from '
 import { COURTYARD_DRIVE,ElevationGrid,wallHeight,addCourtyardSurface } from './courtyard-world.js?build=20261102-features1';
 
 export async function initScene(api){
+  if(new URLSearchParams(window.location.search).has('event'))return (await import('./events.js')).initEvents(api);
   const {THREE:T,scene,renderer,camera,orbit,floors,rooms}=api;
   const elevated=['courtyard','grand'].includes(ROUTE_ID),cfg=elevated?COURTYARD_DRIVE:DRIVE,heightAt=ROUTE_ID==='grand'?grandHeight:elevated?courtyardHeightAt:()=>0;
   function grandHeight(x,z){
@@ -110,6 +113,7 @@ export async function initScene(api){
   for(let i=0;i<8;i++){dummy.rotation.set(0,0,0);dummy.position.set(sx,.115,sz-1.75+i*.5);dummy.updateMatrix();startStripe.setMatrixAt(i,dummy.matrix);}scene.add(startStripe);
 
   const decor=buildRaceDecor(T,scene,obstacles,walls,staticCameraBoxes);
+  const updateTrackFX=trackEffects(T,scene,heightAt);
   const updateFestival=festival(T,scene,route,obstacles,walls,decor,api.makeBlockPerson);
   const grid=elevated?new ElevationGrid(obstacles,walls,heightAt):new SpatialGrid(obstacles,walls),spawns=Object.fromEntries(Object.entries(SPAWNS).map(([k,v])=>{const[x,z]=world(v.pixel);return[k,{x,z,yaw:v.yaw}];}));
   if(elevated){spawns.north={...nearestOnCourtyard(...world([675,1100]))};spawns.east={...nearestOnCourtyard(...world([1100,825]))};}
@@ -141,9 +145,10 @@ export async function initScene(api){
   ghostModel.traverse(o=>{if(o.isMesh)o.material=ghostMaterial;});ghostModel.visible=false;scene.add(ghostModel);
   const flames=[];
   for(const x of[-.32,.32]){const flame=new T.Mesh(new T.ConeGeometry(.15,.65,7),new T.MeshBasicMaterial({color:'#ffc45c'}));flame.name='boost-flame';flame.rotation.x=-Math.PI/2;flame.position.set(x,.39,-1.23);car.add(flame);flames.push(flame);}
-  let paint=0,style=0;
+  let paint=0,style=0,gear={};
   function customize(){
     dressKart(T,car,body,profile,paint,style);
+    fitGear(T,{wheels,head,driver},gear);
     simulation.cfg=driverConfig(cfg,profile.id);
   }
   function selectRacer(id,preview=false){
@@ -252,7 +257,7 @@ export async function initScene(api){
     if(m.type==='skipIntro'){intro=0;cameraSnap=true;}
     if(m.type==='quality')applyQuality(m.mode);
     if(m.type==='input')remote=playing&&!paused&&race?.phase!=='finished'?m.input:{};
-    if(m.type==='look'&&!playing){paint=m.paint;style=m.style;customize();}
+    if(m.type==='look'&&!playing){paint=m.paint;style=m.style;gear=m;customize();}
     if(m.type==='racer'&&!playing)selectRacer(m.id,m.preview!==false);
     if(m.type==='start'){selectRacer(m.racer||profile.id);showGhost=m.ghostVisible!==false;startSession(m.mode,m.name,!!m.qa,m.ghost,m.qaSpeed,m.duel,m.difficulty);}
     if(m.type==='useItem'&&playing&&!paused)itemRace?.use('player');
@@ -426,6 +431,19 @@ export async function initScene(api){
     if(playing&&intro>0)flyover(camera,gates,intro);else if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
     if(perf)perf.endStage('cameraMs',cameraStarted);
     setCoat(!playing||qualityRatio>RENDER.detailRatio);
+    const impact=state.collisionPulse>0;
+    head.rotation.x=impact?-.16:state.boostRemaining>0?.12:state.drifting?.055:0;
+    head.rotation.z=playing?state.steering*-.2:0;
+    if(playing)head.rotation.y=state.steering*.42;
+    if(!head.userData.expression){
+      const face=[];
+      head.traverse(m=>{if(['iris','smile-opening','tongue'].includes(m.name))face.push([m,m.position.y]);});
+      head.userData.expression=face;
+    }
+    for(const [m,y] of head.userData.expression){
+      m.position.y=y+(m.name==='iris'?(impact?-.024:state.boostRemaining>0?.012:0):impact?-.035:state.boostRemaining>0?-.014:0);
+    }
+    updateTrackFX(paused?0:Math.min(.1,elapsed),state,playing&&!intro,qualityRatio<=RENDER.detailRatio);
     updateFestival(paused?0:elapsed,state,api.getWeather?.(),insideCorridor,qualityMode==='low'||qualityRatio<=RENDER.detailRatio);
     api.stepLighting?.(Math.min(elapsed,.1));
     const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);

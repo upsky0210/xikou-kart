@@ -1,11 +1,12 @@
 import {randomInt,randomUUID} from 'node:crypto';
 import {Classroom,canStart} from './classroom.mjs';
+import {ClimbMatch} from './climb-match.mjs';
 import {Match} from './match.mjs';
 import {RACERS} from '../site/racer-catalog.js';
 import {cleanName} from '../site/race-core.js';
 
 const fail=message=>{throw new Error(message);};
-const tracks=['field','courtyard','campus','grand'];
+const tracks=['field','courtyard','campus','grand','climb'];
 export const RECONNECT_MS=30000;
 const boardKey=r=>[r.settings.track,r.settings.laps,r.settings.items].join('/');
 const label=s=>cleanName(typeof s==='string'?s.replace(/[<>\p{C}]/gu,''):'');
@@ -26,7 +27,8 @@ export class Rooms{
   }
   create(b,group=0){
     if(this.rooms.size>=24)fail('目前房間已滿。');
-    if(!tracks.includes(b.track)||![1,2].includes(b.laps)||![0,6,8].includes(b.items))fail('賽事設定錯誤。');
+    if(!tracks.includes(b.track)||![1,2].includes(b.laps)||![0,6,8,10].includes(b.items))fail('賽事設定錯誤。');
+    if(b.track==='climb'&&(b.laps!==1||b.items||group))fail('四樓直達賽限單程競速房。');
     const code=this.code();
     const room={code,group,settings:{track:b.track,laps:b.laps,items:b.items},players:[],phase:'waiting',round:0,locked:false,boards:new Map()};
     this.rooms.set(code,room);
@@ -34,7 +36,8 @@ export class Rooms{
   }
   start(room,now){
     if(!canStart(room,now))fail('至少兩位車手，且全員準備好才能出發。');
-    room.match=new Match(room.players,room.settings,++room.round);
+    const Race=room.settings.track==='climb'?ClimbMatch:Match;
+    room.match=new Race(room.players,room.settings,++room.round);
     room.phase='race';room.start=now;
   }
   back(room){
@@ -100,7 +103,7 @@ export class Rooms{
         }
         if(action==='stop'&&room.phase==='race')room.phase='results';
         if(action==='back'&&room.phase==='results'){
-          if(b.track!==undefined&&!tracks.includes(b.track))fail('找不到這條賽道。');
+          if(b.track!==undefined&&(!tracks.includes(b.track)||b.track==='climb'&&(room.settings.items||room.settings.laps!==1)))fail('找不到這條賽道。');
           if(b.track)room.settings={...room.settings,track:b.track};
           this.back(room);
         }

@@ -4,7 +4,7 @@ import {buildKart} from '../site/kart-model.js';
 import {getRacer,RACERS} from '../site/racer-catalog.js';
 import {COURTYARD_SAMPLES,courtyardHeightAt} from '../site/courtyard-route.js';
 globalThis.document={createElement(){return{width:0,height:0,getContext(){return new Proxy({createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});}};}};
-assert.equal(RACERS.length,8);for(const [old,next]of Object.entries({hamster:'koala',macaque:'raccoon',bunny:'giraffe',meerkat:'giraffe'}))assert.equal(getRacer(old).id,next);
+assert.equal(RACERS.length,10);for(const [old,next]of Object.entries({hamster:'koala',macaque:'raccoon',bunny:'giraffe',meerkat:'giraffe'}))assert.equal(getRacer(old).id,next);
 const rows=[],silhouettes=new Set();
 for(const id of ['koala','raccoon','giraffe']){
   const m=buildKart(T,id),head=m.head,skull=head.getObjectByName('continuous-sculpted-skull');assert.equal(head.userData.faceStyle,`premium-${id}-v1`);assert.ok(skull);m.car.updateMatrixWorld(true);

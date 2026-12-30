@@ -12,6 +12,8 @@ for folder in [site,site/'campus/js']:
             s=re.sub(r'(\.\./\.\./(?:drive-scene|south-b1-route|south-b1-scene)\.js)(?:\?[^\'\"]*)?',rf'\1?build={version}',s)
         if p.name=='south-b1-scene.js':
             s=re.sub(r'(\.\./south-b1\.css)(?:\?[^\'\"]*)?',rf'\1?build={version}',s)
+        if p.name=='events.js':
+            s=s.replace('../events.css',f'../events.css?build={version}')
         p.write_text(s,encoding='utf-8')
 for p in [*site.glob('*.html'),site/'campus/index.html']:
     s=p.read_text(encoding='utf-8')

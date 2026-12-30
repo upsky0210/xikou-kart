@@ -82,6 +82,8 @@ export function buildField(group, cx, cz, A, B) {
   group.add(plane);
 
   const b = new Batch();
+  // The activity bypass cuts through the infield. Leave the playing surface clear.
+  if (typeof location!=='undefined' && new URLSearchParams(location.search).has('event')) return;
   // 籃球架：綠色包覆的柱子、白色籃板、橘色籃框
   const pole = mat('wool', '#2e8b57'), white = mat('wool', '#f4f4f2'), rim = mat('wool', '#e0662a'), steel = mat('wool', '#9aa0a6');
   for (const oz of courtZ) for (const s of [-1, 1]) {

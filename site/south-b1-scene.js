@@ -1,3 +1,5 @@
+import {fitGear} from './gear.js';
+import {dressKart,readCollection} from './garage-core.js';
 import {RENDER} from './render-config.js';
 import {qualityRatio,adaptiveResolution,coatDetail} from './render-budget.js';
 import {buildRival} from './rival-detail.js';
@@ -57,9 +59,14 @@ export async function initScene(api) {
   if(full)document.title=direct?'溪口卡丁車 · 四樓直達賽':'溪口全校盃 · 四樓舞台衝線';
   let manual = full && params.get('assist') === '0';
   const stage = full || params.get('track') === 'campus-stage';
+  const sprint=params.get('track')==='campus-b1'&&params.get('sprint')==='1';
+  let racing=false,sprintTime=0,best=Infinity;
+  const bestKey='xikou-kart.sprint.v1';
+  if(sprint)try{best=Number(localStorage.getItem(bestKey))||Infinity;}catch{}
   const joined = stage || params.get('track') === 'campus-b1';
   const upperOnly = stage && !full && params.get('start') === 'upper';
-  const solo = params.get('mode') === 'solo';
+  const network=direct&&params.get('network')==='1'&&parent!==window;
+  const solo = params.get('mode') === 'solo'||network;
   const [base, upper, northWorld, upperWorld, approach, outdoorWorld, competition] = await Promise.all([
     joined && import('./north-b1-route.js?build=20261219-manual10'),
     stage && import('./upper-route.js?build=20261219-manual10'),
@@ -67,7 +74,7 @@ export async function initScene(api) {
     stage ? import('./upper-world.js?build=20261219-manual10') : null,
     full ? import('./outdoor-route.js?build=20261219-manual10') : null,
     full ? import('./outdoor-world.js?build=20261219-manual10') : null,
-    full ? import('./campus-fleet.js?build=20261219-manual10') : null,
+    full || sprint ? import('./campus-fleet.js?build=20261219-manual10') : null,
   ]);
   const north = upper || base || null;
   const outdoor = direct ? approach.climbCourse(upper) : approach;
@@ -110,7 +117,7 @@ export async function initScene(api) {
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lastWave=0;
   const initialPassed = upperOnly ? GATES.length + north.NORTH_GATES.length - north.STAGE_GATES.length : 0;
-  const trial = createTrial(boxes, north, walls, { initialPassed, stopAtFinish: stage, outdoor, manual });
+  let trial = createTrial(boxes, north, walls, { initialPassed, stopAtFinish: stage || sprint, outdoor, manual });
   const { state } = trial;
   // Bake the fixed campus once. Karts added below still update their entire hierarchy.
   scene.updateMatrixWorld(true);
@@ -124,8 +131,14 @@ export async function initScene(api) {
     if(['low','medium','high'].includes(saved))quality=saved;
   }catch{}
   const adaptive=adaptiveResolution();
-  function makeKart(id) {
+  function makeKart(id,custom=false) {
     const model = buildKart(T, id, { faceStyle: 'premium' });
+    if(custom){
+      let raw;
+      try{raw=localStorage.getItem('xikou-kart.garage.v1.'+(localStorage.getItem('xikou-kart.playerName')||'訪客'));}catch{}
+      const look=readCollection(raw);
+      dressKart(T,model.car,model.body,model.profile,look.paint,look.style);fitGear(T,model,look);
+    }
     model.driver.scale.y = .88; // Match the clearance below the classroom fixtures.
     // Batch rigid parts in car-local space, leaving wheel and steering pivots free.
     const moving = [model.steeringWheel, ...model.wheels.map(wheel => wheel.pivot)];
@@ -135,25 +148,25 @@ export async function initScene(api) {
     return model;
   }
   function addKart(id,rival=false){
-    const model=rival?buildRival(T,id,quality==='low',()=>makeKart(id)):makeKart(id);
+    const model=rival?buildRival(T,id,quality==='low',()=>makeKart(id)):makeKart(id,true);
     model.car.scale.setScalar(TRIAL_KART_SCALE);
     scene.add(model.car);
     return model;
   }
   let driver='cat';
-  if (full) {
+  if (full||sprint) {
     try {
       const saved=localStorage.getItem('xikou-kart.racer');
-      if (['cat','giraffe','koala','beagle','raccoon','horse','sheep','boar'].includes(saved))driver=saved;
+      if (['cat','giraffe','koala','beagle','raccoon','horse','sheep','boar','hare','dormouse'].includes(saved))driver=saved;
     } catch {}
   }
-  const player = addKart(driver);
-  const setCoat=coatDetail(player.car);
+  let player = addKart(driver);
+  let setCoat=coatDetail(player.car);
   const rivals = full && !solo ? ['beagle', 'raccoon', 'koala','cat'].filter(id=>id!==driver).slice(0,3).map((id, i) => ({
     trial: createTrial(boxes, north, walls, { stopAtFinish: true, outdoor, spawn: i + 1, spatial: trial.spatial }),
     input: competition.campusDriver(outdoor, north, i + 1), model: addKart(id,true),
   })) : [];
-  const fleet = competition?.createCampusFleet(trial, rivals);
+  let fleet = full ? competition.createCampusFleet(trial, rivals) : null;
   orbit.enabled = false;
   renderer.shadowMap.enabled = false;
   renderer.setPixelRatio(qualityRatio(quality,devicePixelRatio));
@@ -169,7 +182,7 @@ export async function initScene(api) {
   const guideMode=()=>manual?'（手動轉向）':full?'（放開方向鍵時循線）':'';
   ui.innerHTML = `
     <header class="trial-status">
-      <h1>${direct ? '四樓直達賽' : stage ? '全校盃・四樓舞台衝線' : joined ? '南北地下室' : '南側地下室'}</h1>
+      <h1>${direct ? '四樓直達賽' : stage ? '全校盃・四樓舞台衝線' : sprint ? '地下室衝刺' : joined ? '南北地下室' : '南側地下室'}</h1>
       <p id="trial-location"></p>
       <p id="trial-progress" role="status"></p>
       ${full ? '<p id="trial-rank"></p><p id="trial-time"></p><ol id="trial-results" hidden aria-label="完賽名次"></ol>' : ''}
@@ -198,7 +211,7 @@ export async function initScene(api) {
   document.body.append(ui);
 
   const input = new InputState();
-  const pilot = full ? competition.campusDriver(outdoor, north) : null;
+  const pilot = full || sprint ? competition.campusDriver(outdoor || {outdoorSurface:()=>null}, north) : null;
   let steeringAssist = manual ? null : pilot;
   if (full) {
     const toggle = ui.querySelector('#trial-assist');
@@ -227,11 +240,20 @@ export async function initScene(api) {
       && !controls.brake && !controls.handbrake;
     const drive = assist ? steeringAssist : s => playerDirectionInput(s,controls);
     if (fleet) fleet.advance(dt, drive);
-    else trial.advance(dt, drive);
+    else {
+      if(sprint&&controls.throttle)racing=true;
+      if(sprint&&racing&&!trial.complete)sprintTime+=dt;
+      trial.advance(dt, drive);
+      if(sprint&&trial.complete&&sprintTime>0&&sprintTime<best){
+        best=sprintTime;
+        try{localStorage.setItem(bestKey,String(best));}catch{}
+      }
+    }
   }
   let snap = true;
   function reset(restart = false) {
     clearInput();
+    if(sprint&&(trial.complete||restart)){restart=true;racing=false;sprintTime=0;}
     if (restart && fleet) fleet.restart();
     else if (restart) trial.restart();
     else if (!fleet || !trial.complete) trial.reset();
@@ -240,6 +262,7 @@ export async function initScene(api) {
   ui.querySelector('#trial-reset').onclick = () => reset();
   ui.querySelector('#trial-restart').onclick = () => reset(true);
   addEventListener('keydown', event => {
+    if(network)return;
     if (event.code === 'KeyR' && !event.repeat) reset();
     const action = KEY_ACTION[event.code];
     if (!action || event.altKey || event.ctrlKey || event.metaKey ||
@@ -484,6 +507,49 @@ export async function initScene(api) {
   function setText(element, value) {
     if (element.textContent !== value) element.textContent = value;
   }
+  let packet,receivedAt;
+  if(network){
+    ui.classList.add('network-cup');
+    const local=trial,baseFleet=fleet;
+    trial={state,gates:local.gates,get passed(){return packet?.me.progress??0;},
+      get complete(){return packet?.me.ms!=null;},get recoveries(){return packet?.me.recoveries??0;},
+      renderPose:()=>state};
+    fleet={entries:baseFleet.entries,finishes:[],get position(){return packet?.place??1;},
+      get time(){return packet?.race.elapsed??0;},get countdown(){return packet?.race.countdown??3;}};
+    addEventListener('message',e=>{
+      if(e.source!==parent||e.origin!==window.location.origin||e.data?.source!=='kart-controls')return;
+      const {type,game,self}=e.data;
+      if(type==='menu'){packet=null;return;}
+      if(type!=='lan')return;
+      const me=game.cars.find(c=>c.id===self);
+      if(!me)return;
+      if(!packet||game.tick<packet.tick){
+        snap=true;
+        if(player.profile.id!==me.driver){
+          scene.remove(player.car);player=addKart(me.driver);setCoat=coatDetail(player.car);
+        }
+        for(const r of rivals)scene.remove(r.model.car);
+        rivals.length=0;
+        for(const c of game.cars)if(c.id!==self){
+          const r={id:c.id,model:addKart(c.driver,true),pose:{...c}};
+          r.trial={renderPose:()=>r.pose,get complete(){return r.pose.ms!=null||r.pose.out;}};
+          rivals.push(r);
+        }
+        Object.assign(state,me);
+      }
+      packet={...game,me,place:game.cars.indexOf(me)+1};
+      receivedAt=performance.now();
+    });
+    parent.postMessage({source:'kart-drive',type:'ready',report:{route:'climb'}},window.location.origin);
+  }
+  function interpolate(p,c,dt,now){
+    if(!c)return;
+    const lead=Math.min(.08,(now-receivedAt)/1000)*c.speed;
+    const a=p.surface!==c.surface||Math.hypot(p.x-c.x,p.z-c.z)>2?1:1-Math.exp(-dt*30);
+    const x=p.x+(c.x+Math.sin(c.yaw)*lead-p.x)*a,z=p.z+(c.z+Math.cos(c.yaw)*lead-p.z)*a;
+    const yaw=p.yaw+Math.atan2(Math.sin(c.yaw-p.yaw),Math.cos(c.yaw-p.yaw))*a;
+    Object.assign(p,c,{x,z,yaw,room:c.room,groundHeight:p.groundHeight+(c.groundHeight-p.groundHeight)*a});
+  }
   function frame(now) {
     const elapsed=(now-last)/1000;
     const dt = Math.min(KART_CONFIG.maxFrameTime, elapsed);
@@ -492,7 +558,12 @@ export async function initScene(api) {
     const ratio=adaptive.sample(elapsed,renderer.getPixelRatio(),quality==='auto'&&!trial.complete);
     if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio);
     setCoat(ratio>RENDER.detailRatio);
-    if (!harness?.externalStep) advanceRace(dt);
+    if(network){
+      if(packet){
+        interpolate(state,packet.me,dt,now);
+        for(const r of rivals)interpolate(r.pose,packet.cars.find(c=>c.id===r.id),dt,now);
+      }
+    }else if (!harness?.externalStep) advanceRace(dt);
     const playerPose = trial.renderPose();
     drawKart(player, playerPose, dt);
     updateCamera(dt, playerPose);
@@ -528,19 +599,21 @@ export async function initScene(api) {
     const next = trial.complete ? `完成 ${count}／${count} · ${stage ? '四樓舞台衝線' : '已回到一樓'}` :
       `${trial.passed - initialPassed}／${count} · 前往${trial.gates[trial.passed].label}`;
     setText(progress, next);
-    setText(speed, `${Math.round(Math.abs(state.speed) * 3.6)} km/h`);
+    setText(speed,sprint ? (racing?formatTime(sprintTime):'踩油門計時')+(best<Infinity?' · 最佳 '+formatTime(best):'') : `${Math.round(Math.abs(state.speed) * 3.6)} km/h`);
     if (fleet) {
       updateGuide(now);
       setText(rank, fleet.countdown > 0 ? `準備起跑 ${Math.ceil(fleet.countdown)}` :
-        rivals.length ? `第 ${fleet.position}／4 名` : '單程試跑');
+        rivals.length ? `第 ${fleet.position}／${rivals.length+1} 名` : '單程試跑');
       setText(time, formatTime(fleet.entries[0].finishTime ?? fleet.time));
       const finishCount = trial.complete && rivals.length ? fleet.finishes.length : 0;
+      ui.classList.toggle('cup-done',!!finishCount);
       if (finishCount !== shownFinishes) {
         shownFinishes = finishCount;
         results.hidden = !finishCount;
         results.replaceChildren(...fleet.finishes.slice(0, finishCount).map(i => {
           const row = document.createElement('li');
-          row.textContent = `${i ? rivals[i - 1].model.profile.nickname : '你'} · ${formatTime(fleet.entries[i].finishTime)}`;
+          const place=fleet.finishes.indexOf(i);
+          row.textContent = `${['🥇','🥈','🥉','🏁'][place]} ${i ? rivals[i - 1].model.profile.nickname : '你'} · ${formatTime(fleet.entries[i].finishTime)}`;
           return row;
         }));
       }

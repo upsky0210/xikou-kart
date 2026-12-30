@@ -6,9 +6,9 @@
     "site/toon-racer.js": "be1a3a566154c35b66ea345cd199ec29765ed6cb6f9ac338ca6179124b122001",
     "site/portrait-export.js": "622b3fbb4a749ea32f4443a1aec7ad8599318cfd9e377d8f011295659f305329",
     "site/storybook-racers.js": "e63b77ba35b6a9e84e50c8e2d141b8031ca4d5eff087d3cf68a45a69eb4d41d6",
-    "site/animal-model.js": "861ed8bf5ebd5503cf0a3960f7f01960dddc6714cc018b96b21e29bb3063cd9a",
+    "site/animal-model.js": "c1519e7ccb64d862530062440e7fcefb3dae053e4b011e60eacb702cfa091430",
     "site/kart-model.js": "d9e8cb81deca44dab863de116bdd2091cbaff6f1ecc85797fdc9bbb929a071f4",
-    "site/racer-catalog.js": "6d79e9a1bbb43c4208db7aafdde56c0b2b4c898230054486da79ace1964dfe51",
+    "site/racer-catalog.js": "170fb229bb00250e0c25013b3491e32d301e096b9fec71d34e9714df37aa8929",
     "site/wildlife-racers.js": "6a096c4ff98172c26db55b82a2c6f9e3859008069b2c6c6bd15cd348f009f56f",
     "site/racer-sculpt-kit.js": "1aa5335004fd024e0669b13bfe59f776b0eeff22be023671e593d1355a3cc654"
   },
@@ -20,7 +20,9 @@
     "raccoon",
     "horse",
     "sheep",
-    "boar"
+    "boar",
+    "hare",
+    "dormouse"
   ],
-  "revision": "wildlife-v1: koala raccoon giraffe captured from actual buildKart models"
+  "revision": "M18: ten drivers rendered from buildKart"
 }

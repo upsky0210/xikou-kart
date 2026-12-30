@@ -41,6 +41,8 @@ let notifiedLap=0;
 const itemHud=new ItemHud({enabled:ITEMS_ENABLED,onUse:()=>{if(!inMenu())send('useItem');},onEvent:event=>{const info=ITEMS[event.item];if(event.type==='pickup'){sound.play('itemPickup');toast(`拿到${info.name} · ${info.note}`);}else if(event.type==='use'&&event.actor==='player')sound.play(event.item==='bell'?'itemBell':'itemUse');else if(event.type==='block'){sound.play('itemBlock');toast(event.actor==='player'?'透明尺擋住攻擊！':'對手擋住了攻擊');}else if(event.type==='counter')toast(event.actor==='player'?'完美防禦！反彈命中':'攻擊被反彈了！');else if(event.type==='hit'){sound.play('itemHit');toast(event.target==='player'?`${info.name}命中，短暫減速後有保護時間`:`${info.name}命中對手！`);}else if(event.type==='warning'&&event.target==='player'){sound.play('itemBell');toast('下課鈴要響了，快離開光圈！');}else if(event.type==='clean')toast('橡皮擦已清除水彩與減速');}});
 let selectedDifficulty=getDifficulty(new URLSearchParams(location.search).get('difficulty')||storage?.getItem('xikou-kart.difficulty')).id;$('#difficultySelect').value=selectedDifficulty;$('#difficultySelect').onchange=()=>{selectedDifficulty=getDifficulty($('#difficultySelect').value).id;const u=new URL(location.href);u.searchParams.set('difficulty',selectedDifficulty);history.replaceState(null,'',u);try{storage?.setItem('xikou-kart.difficulty',selectedDifficulty);}catch{}};
 let lan;
+const climbLAN=new URLSearchParams(location.search).get('track')==='climb'&&Boolean(document.querySelector('meta[name="kart-lan"]')||ROOM_ORIGIN.startsWith('https://'));
+document.body.classList.toggle('climb-lan',climbLAN);
 const send=(type,data={})=>{
   if(lan?.action(type))return;
   frame.contentWindow.postMessage({source:'kart-controls',type,...data},location.origin);
@@ -93,7 +95,7 @@ function menu(){cup.cancel();flush();send('menu');send('garage');started=false;p
 function setMode(mode){
   const choice=new URL(location.href);choice.searchParams.set('mode',mode);history.replaceState(null,'',choice);
   if((mode==='items')!==ITEMS_ENABLED){const u=new URL(location.href);if(mode==='items')u.searchParams.set('items','1');else u.searchParams.delete('items');u.searchParams.set('mode',mode);location.href=u.href;return;}
-  $('#itemMenuNote').textContent=`經過發光文具盒領取，E／點圖示使用。領先時較容易抽到防禦道具，落後時更容易抽到牛奶。每車一格。`;
+  $('#itemMenuNote').textContent=`經過發光文具盒領取，E／點圖示使用。領先時較容易抽到防禦道具，落後時更容易抽到牛奶。${ITEM_COUNT===10?'可存兩件，先拿先用。':'每車一格。'}`;
   $('#itemSetRow').hidden=!ITEMS_ENABLED;$('#itemMenuNote').hidden=!ITEMS_ENABLED;$('#itemPractice').hidden=!ITEMS_ENABLED;
 
   $('#raceOptions').hidden=false;$('#lapSelect').parentElement.hidden=mode==='practice';selectedMode=mode;$('#difficultyRow').hidden=!['duel','items'].includes(mode);document.querySelectorAll('[data-mode]').forEach(b=>{const on=b.dataset.mode===mode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
@@ -327,7 +329,7 @@ if((document.querySelector('meta[name="kart-lan"]')||ROOM_ORIGIN.startsWith('htt
   const {installLan}=await import('./lan-ui.js?build=m9');
   lan=installLan({
     endpoint:document.querySelector('meta[name="kart-lan"]')?location.origin:ROOM_ORIGIN,
-    settings:{track:ROUTE_ID,laps:LAPS,items:ITEMS_ENABLED?ITEM_COUNT:0},
+    settings:climbLAN?{track:'climb',laps:1,items:0}:{track:ROUTE_ID,laps:LAPS,items:ITEMS_ENABLED?ITEM_COUNT:0},
     profile:()=>({driver:selectedRacer,level:laneSetting.value}),
     unlock:()=>sound.unlock(),input:()=>inputs.value(),
     begin(){
@@ -346,8 +348,12 @@ if((document.querySelector('meta[name="kart-lan"]')||ROOM_ORIGIN.startsWith('htt
   u.searchParams.set('difficulty',q.get('difficulty')||'normal');
   u.searchParams.set('laps',q.get('laps')==='1'?'1':'2');
   if(q.get('items')==='1')u.searchParams.set('items','1');
-  u.searchParams.set('itemset',q.get('itemset')==='6'?'6':'8');
+  u.searchParams.set('itemset',String(ITEM_COUNT));
   if(q.get('perf')==='1')u.searchParams.set('perf','1');
   if(q.get('qa')==='1')u.searchParams.set('qa','1');
+  if(climbLAN){
+    u.searchParams.set('track','campus-final');u.searchParams.set('route','climb');
+    u.searchParams.set('network','1');u.searchParams.set('mode','solo');
+  }
   frame.src=u.href;
 }

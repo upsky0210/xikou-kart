@@ -73,6 +73,11 @@ export function festival(T,scene,route,obstacles,walls,decor,makeBlockPerson){
     list.forEach((p,i)=>{matrix(m,p,i);m.setColorAt(i,color.set(p.color));});
     root.add(m);
   }
+  const trees=root.getObjectByName('bud');
+  const leaves=new T.InstancedMesh(new T.OctahedronGeometry(1),material,48);
+  const clouds=new T.InstancedMesh(shapes.ball,new T.MeshBasicMaterial({color:'#fffef8',transparent:true,opacity:.78,depthWrite:false}),21);
+  root.add(leaves,clouds);leaves.frustumCulled=clouds.frustumCulled=false;
+  for(let i=0;i<48;i++)leaves.setColorAt(i,color.set(i%2?'#ffa844':'#bfdb4b'));
   const flags=decor.children.filter(o=>o.geometry?.type==='ShapeGeometry');
   for(const flag of flags)flag.userData.home=flag.rotation.y;
   const rainGeo=new T.BufferGeometry(),drops=new T.BufferAttribute(new Float32Array(360*6),3);
@@ -82,11 +87,31 @@ export function festival(T,scene,route,obstacles,walls,decor,makeBlockPerson){
   let clock=0,last=-1;
   return (dt,state,time,covered,low)=>{
     clock+=Math.min(dt,.08);
+    leaves.visible=!low&&!covered&&!still;
+    clouds.visible=!low&&!covered&&time!=='night'&&time!=='rain';
     if(!still&&clock-last>(low?.12:.05)){
       last=clock;
       for(const flag of flags)flag.rotation.y=flag.userData.home+Math.sin(4*clock+flag.position.x)*.37;
+      if(!low&&trees){
+        batches.bud.forEach((p,i)=>matrix(trees,{...p,x:p.x+.10*Math.sin(clock*1.9+p.z),angle:.045*Math.sin(clock*2+p.x)},i));
+        trees.instanceMatrix.needsUpdate=true;
+      }
       wave(clock,state);
     }else wave(null,state);
+    if(leaves.visible){
+      for(let i=0;i<48;i++){
+        const b=beds[i%beds.length],[x,z]=world(b);
+        matrix(leaves,{x:x+Math.sin(clock+i)*1.45,y:3.4-(i*1.32+clock*.65)%3.35,z:z+Math.cos(i+clock*.7),w:.092,h:.028,d:.05,angle:i+clock*2},i);
+      }
+      leaves.instanceMatrix.needsUpdate=true;
+    }
+    if(clouds.visible){
+      for(let i=0;i<21;i++){
+        const j=Math.floor(i/3);
+        matrix(clouds,{x:(j*53+(still?0:clock*.7))%175-87+i%3*5,y:32+Math.sin(i)*2,z:j*23-65,w:8,h:3,d:5,angle:0},i);
+      }
+      clouds.instanceMatrix.needsUpdate=true;
+    }
     rain.visible=time==='rain'&&!covered;
     if(!rain.visible)return;
     const count=low?120:360;
