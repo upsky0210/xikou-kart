@@ -24,9 +24,11 @@ export const UPPER_CUTS = [
   slopeCut(UPPER_RAMPS['jia-3f-ramp'], -26.4),
   cut(27.95, 33.0, -28.23, -16.72, 8.4),
   cut(23.6, 30.3, -20.42, -16.92, 8.4),
-  cut(eastEdges[0] - .18, eastEdges[1] + .18, -19.2, southEdges[1] + .05, 8.4),
-  cut(westEdges[0] - .18, eastEdges[1] + .18, southEdges[0] - .18, southEdges[1] + .24, 8.4),
-  cut(westEdges[0] - .18, westEdges[1] + .18, returnZ - 1.40, southEdges[1] + .24, 8.4),
+  // Keep the 30 cm wall, doors and railings at the actual edges of each corridor.
+  // The three rectangles overlap only where the kart turns at the corners.
+  cut(eastEdges[0] + .16, eastEdges[1] - .16, -19.2, southEdges[1] - .16, 8.4),
+  cut(westEdges[0] + .16, eastEdges[1] - .16, southEdges[0] + .16, southEdges[1] - .16, 8.4),
+  cut(westEdges[0] + .16, westEdges[1] - .16, returnZ - 1.40, southEdges[1] - .16, 8.4),
   cut(-46.8, -24.8, -9.19, -5.82, 8.4),
   cut(-48.0, -41.8, -17.18, -5.7, 8.4),
   slopeCut(UPPER_RAMPS['yi-4f-ramp'], -15.25),

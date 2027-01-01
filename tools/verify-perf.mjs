@@ -65,8 +65,14 @@ for(const {id} of RACERS){
 assert.ok(maxTriangles<3500);
 console.log('PASS compact rival rendering, max triangles:',maxTriangles);
 
-const {adaptiveResolution,coatDetail}=await import('../site/render-budget.js');
+const {adaptiveResolution,coatDetail,lightScene}=await import('../site/render-budget.js');
 const {RENDER}=await import('../site/render-config.js');
+assert.equal(qualityRatio('school',2),1);
+assert.ok(lightScene('school',1));
+assert.ok(RENDER.minRatio>=.8);
+const school=buildRival(T,'hare',true);
+school.detail(0,'school',1);
+assert.equal(school.car.children.length,1);
 const adaptive=adaptiveResolution();
 let autoRatio=1;
 for(let i=0;i<300;i++)autoRatio=adaptive.sample(1/60,autoRatio,true);

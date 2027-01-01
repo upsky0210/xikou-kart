@@ -1,7 +1,8 @@
 import {fitGear} from './gear.js';
 import {dressKart,readCollection} from './garage-core.js';
+import {furnishFloor} from './campus/js/furniture.js?build=20261102-features1';
 import {RENDER} from './render-config.js';
-import {qualityRatio,adaptiveResolution,coatDetail} from './render-budget.js';
+import {savedQuality,lightScene,qualityRatio,adaptiveResolution,coatDetail} from './render-budget.js';
 import {buildRival} from './rival-detail.js';
 import {studentCrowd} from './student-crowd.js';
 import {distanceRect,distanceSegment} from './track-config.js';
@@ -25,28 +26,40 @@ function basementVisibility(T, scene, northHall) {
     const source = mesh.isInstancedMesh ? mesh : mesh.geometry;
     if (!source.boundingBox) source.computeBoundingBox();
     const bounds = source.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
-    if (bounds.min.y > .15) scenery.push({ mesh, bounds });
+    if (bounds.min.y > .15) scenery.push({ mesh, bounds,
+      small:bounds.max.x-bounds.min.x<12&&bounds.max.z-bounds.min.z<12&&bounds.max.y-bounds.min.y<5 });
   });
   let active = false;
-  return eye => {
-    const hall = eye.y < -.1 && halls.find(h => eye.x > h.west + .2 && eye.x < h.east - .2
+  return (eye,pose) => {
+    // The camera can still be in the last few metres of the covered entrance
+    // when the driver has crossed the door. Test the sightline through the
+    // far door, not the doorway behind the camera.
+    const hall = eye.y < -.1 && halls.find(h => eye.x > h.west - 3.5 && eye.x < h.east + 3.5
       && eye.z > h.north + .2 && eye.z < h.south - .2);
-    if (!hall && !active) return;
-    active = !!hall;
+    // Window views still need the exterior shell. Only skip small props well
+    // beyond the next corridor or hidden two floors below the camera.
+    const elevated=eye.y>5;
+    if (!hall && !active && !elevated) return;
+    active = !!hall || elevated;
     function throughDoor(distance, reach, doorZ, { min, max }) {
       // The opening extends at most to ground level. Test its widest possible
       // projected interval over the box's depth, with room for the door trim.
-      if (reach < distance || (min.y - eye.y) * distance > -eye.y * reach) return false;
+      if (distance < .2 || reach < distance || (min.y - eye.y) * distance > -eye.y * reach) return false;
       const scale = reach / distance;
       const half = hall.doorWidth / 2 + .1;
       const left = doorZ - half - eye.z, right = doorZ + half - eye.z;
       return max.z >= eye.z + Math.min(left, left * scale)
         && min.z <= eye.z + Math.max(right, right * scale);
     }
-    for (const { mesh, bounds } of scenery) {
-      mesh.visible = !hall
-        || throughDoor(eye.x - hall.west, eye.x - bounds.min.x, hall.westDoor, bounds)
-        || throughDoor(hall.east - eye.x, bounds.max.x - eye.x, hall.eastDoor, bounds);
+    const towardEast=pose.x-eye.x;
+    for (const { mesh, bounds, small } of scenery) {
+      if(!hall){
+        mesh.visible=!elevated||!small||(bounds.max.y>eye.y-6.2&&bounds.distanceToPoint(eye)<36);
+        continue;
+      }
+      mesh.visible = (towardEast<.5&&throughDoor(eye.x - hall.west, eye.x - bounds.min.x, hall.westDoor, bounds))
+        || (towardEast>-.5&&throughDoor(hall.east - eye.x, bounds.max.x - eye.x, hall.eastDoor, bounds))
+        || (eye.x<hall.west+.2&&towardEast<0)||(eye.x>hall.east-.2&&towardEast>0);
     }
   };
 }
@@ -110,6 +123,21 @@ export async function initScene(api) {
     markers.push(...section.markers);
     walls.push(...section.walls);
   }
+  // Reuse the campus floor plans, signs and furniture only beside the race.
+  // Build after collision collection so desks inside a classroom cannot block a corridor.
+  const classrooms=[];
+  if(stage){
+    for(const f of api.floors){
+      if(f.id!=='2F'&&f.id!=='3F')continue;
+      const rooms=f.rooms.filter(r=>!r.hidden&&(f.id==='2F'
+        ?r.building==='A'&&r.type==='special'
+        :r.type==='class'||(['B','D'].includes(r.building)&&r.type==='special')));
+      if(!rooms.length)continue;
+      const group=furnishFloor({...f,rooms},.30);
+      group.name='race-classrooms-'+f.id;
+      scene.add(group);classrooms.push({group,y:f.y});
+    }
+  }
   const wave=full?studentCrowd(T,scene,api.makeBlockPerson,(x,z,r)=>
     !outdoor.OUTDOOR_SAMPLES.some(p=>(x-p.x)**2+(z-p.z)**2<(r+p.half)**2)
     &&!boxes.some(b=>b.y1<2&&b.y2>0&&distanceRect(x,z,b)<r)
@@ -125,11 +153,7 @@ export async function initScene(api) {
   for (const child of scene.children) {
     if (!child.isLight) child.matrixWorldAutoUpdate = false;
   }
-  let quality='auto';
-  try{
-    const saved=localStorage.getItem('xikou-kart.quality');
-    if(['low','medium','high'].includes(saved))quality=saved;
-  }catch{}
+  const quality=savedQuality();
   const adaptive=adaptiveResolution();
   function makeKart(id,custom=false) {
     const model = buildKart(T, id, { faceStyle: 'premium' });
@@ -148,7 +172,7 @@ export async function initScene(api) {
     return model;
   }
   function addKart(id,rival=false){
-    const model=rival?buildRival(T,id,quality==='low',()=>makeKart(id)):makeKart(id,true);
+    const model=rival?buildRival(T,id,lightScene(quality,qualityRatio(quality,devicePixelRatio)),()=>makeKart(id)):makeKart(id,true);
     model.car.scale.setScalar(TRIAL_KART_SCALE);
     scene.add(model.car);
     return model;
@@ -182,7 +206,7 @@ export async function initScene(api) {
   const guideMode=()=>manual?'（手動轉向）':full?'（放開方向鍵時循線）':'';
   ui.innerHTML = `
     <header class="trial-status">
-      <h1>${direct ? '四樓直達賽' : stage ? '全校盃・四樓舞台衝線' : sprint ? '地下室衝刺' : joined ? '南北地下室' : '南側地下室'}</h1>
+      <h1>${direct ? '四樓短線・不經地下室' : stage ? '全校盃・四樓舞台衝線' : sprint ? '地下室衝刺' : joined ? '南北地下室' : '南側地下室'}</h1>
       <p id="trial-location"></p>
       <p id="trial-progress" role="status"></p>
       ${full ? '<p id="trial-rank"></p><p id="trial-time"></p><ol id="trial-results" hidden aria-label="完賽名次"></ol>' : ''}
@@ -358,6 +382,14 @@ export async function initScene(api) {
   let followYaw;
   function updateCamera(dt, pose) {
     const { x, z, groundHeight: y, yaw, s } = pose;
+    if(full&&!still){
+      const speed=Math.max(0,Math.min(1,(pose.speed-2.8)/7.8));
+      const fov=62+6*speed;
+      if(Math.abs(fov-camera.fov)>.04){
+        camera.fov+=(fov-camera.fov)*(snap?1:1-Math.exp(-4*dt));
+        camera.updateProjectionMatrix();
+      }
+    }
     const fx = Math.sin(yaw), fz = Math.cos(yaw);
     anchor.set(x, y + 1.38, z);
     if (state.surface === 'outdoor-campus') {
@@ -391,7 +423,11 @@ export async function initScene(api) {
       const behind = path(s - heading * followDistance), ahead = path(s + heading * 3.9);
       const backX = !outside && s < 3.35 && heading > 0 ? north.JOIN_X + s - 3.35 : behind.x;
       desired.set(backX + (x - p.x) * .55, behind.groundHeight + 1.82, behind.z + (z - p.z) * .55);
-      target.set(ahead.x, ahead.groundHeight + .92, ahead.z);
+      // Aim through the kart on tight turns. Looking all the way around the
+      // next corner pushes the driver to the edge of the screen.
+      const bend=1-Math.cos(ahead.yaw-behind.yaw);
+      const lead=1.15-Math.min(.85,bend*.75);
+      target.set(x+(ahead.x-x)*lead, ahead.groundHeight+.92, z+(ahead.z-z)*lead);
     } else {
       const backX = Math.max(SURFACES[0].x0 + .25, Math.min(SURFACES.at(-1).x1 - .25, x - fx * 3.2));
       const backZ = z - fz * 3.2, frontX = x + fx * 3.2;
@@ -414,6 +450,14 @@ export async function initScene(api) {
     constrain(camera.position);
     const travel = camera.position.distanceTo(priorEye);
     if (travel > 15 * dt) camera.position.lerp(priorEye, 1 - 15 * dt / travel);
+    if(s!==undefined&&!trial.complete){
+      // Balance the look-ahead with the actual eye-to-kart direction,
+      // including when an obstacle shortens the camera arm.
+      const dx=x-camera.position.x,dz=z-camera.position.z;
+      const k=2.7/Math.max(1.1,Math.hypot(dx,dz));
+      target.x=.55*target.x+.45*(x+dx*k);
+      target.z=.55*target.z+.45*(z+dz*k);
+    }
     camera.lookAt(target);
     const angle = priorView.angleTo(camera.quaternion);
     if (angle > 0) {
@@ -557,7 +601,7 @@ export async function initScene(api) {
     if (document.hidden){adaptive.reset();return requestAnimationFrame(frame);}
     const ratio=adaptive.sample(elapsed,renderer.getPixelRatio(),quality==='auto'&&!trial.complete);
     if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio);
-    setCoat(ratio>RENDER.detailRatio);
+    setCoat(!lightScene(quality,ratio));
     if(network){
       if(packet){
         interpolate(state,packet.me,dt,now);
@@ -582,12 +626,14 @@ export async function initScene(api) {
     // The gym floor encloses the finish. Skip lower race geometry there,
     // but restore it immediately on the corridor, on reset and on restart.
     const inGym=['gym-4f','stage-4f','stage-ramp'].includes(state.surface);
-    if(southGroup)southGroup.visible=!inGym;
-    if(northSection)northSection.group.visible=!inGym;
+    const onLowerFloor=playerPose.groundHeight<3.8;
+    if(southGroup)southGroup.visible=onLowerFloor;
+    if(northSection)northSection.group.visible=onLowerFloor;
+    for(const {group,y} of classrooms)group.visible=Math.abs(playerPose.groundHeight-y)<2.35;
     if(outdoorGroup)outdoorGroup.visible=!inGym;
     indoorCuts.value = indoor.visible;
     if (exteriorGround) exteriorGround.visible = !indoor.visible;
-    updateVisibility(camera.position);
+    updateVisibility(camera.position,playerPose);
     if(wave){
       const animate=!still&&now-lastWave>RENDER.waveMs;
       wave(animate?now/1000:null,state);

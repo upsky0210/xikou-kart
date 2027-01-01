@@ -1,3 +1,6 @@
+#startScreen #shortClimb{display:flex;justify-content:space-between;align-items:center;gap:6px;background:#e1f0eb;color:#103d49;padding:10px 12px;margin:-4px 0 12px;border-radius:12px;font-size:17px;font-weight:900;text-decoration:none}
+#shortClimb b{flex:none;color:#006353}
+#startScreen #shortClimb:hover{background:#c5e8de}
 #startScreen #racerGrid{grid-template-columns:repeat(10,minmax(0,1fr))}
 #startScreen #racerGrid .racer-choice{min-width:0}
 @media(max-width:1150px){#startScreen #racerGrid{grid-template-columns:repeat(5,minmax(0,1fr))}}

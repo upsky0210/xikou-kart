@@ -22,6 +22,10 @@ export function studentCrowd(T,parent,makeBlockPerson,clear){
   }
   const map=new T.CanvasTexture(atlas);
   map.colorSpace=T.SRGBColorSpace;
+  // Keep the printed faces and uniforms legible when the camera looks along a row.
+  map.anisotropy=2;
+  map.minFilter=T.LinearMipmapNearestFilter;
+  map.magFilter=T.NearestFilter;
   const material=new T.MeshLambertMaterial({map,vertexColors:true});
   function bake(group,omit=[]){
     group.updateMatrixWorld(true);

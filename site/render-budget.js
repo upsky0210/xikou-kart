@@ -19,6 +19,17 @@ export function cameraCandidates(boxes) {
     columns.get(cell(origin.x))?.get(cell(origin.z))??empty;
 }
 
+export function savedQuality(){
+  try{
+    const value=localStorage.getItem('xikou-kart.quality');
+    if(['auto','school','low','medium','high'].includes(value))return value;
+  }catch{}
+  return 'auto';
+}
+export function lightScene(mode,ratio){
+  return mode==='school'||mode==='low'||(mode==='auto'&&ratio<=RENDER.detailRatio);
+}
+
 export function qualityRatio(mode,dpr){
   return Math.min(dpr,RENDER[mode]??RENDER.auto);
 }
@@ -27,7 +38,7 @@ export function adaptiveResolution(){
   let frames=0,seconds=0,stable=0;
   function reset(){frames=seconds=0;}
   function sample(elapsed,ratio,active){
-    if(!active||elapsed<=0||elapsed>=1){reset();return ratio;}
+    if(!active||elapsed<=0||elapsed>=1){stable=0;reset();return ratio;}
     frames++;seconds+=elapsed;
     if(seconds<RENDER.sampleSeconds)return ratio;
     const slow=frames/seconds<RENDER.minFps;

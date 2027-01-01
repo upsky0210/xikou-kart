@@ -206,6 +206,7 @@ try{
 }catch{}
 qualitySetting.onchange=()=>{
   send('quality',{mode:qualitySetting.value});
+  if(qualitySetting.value==='school')toast('維持清晰畫面，精簡遠景特效與車手模型。');
   try{storage?.setItem('xikou-kart.quality',qualitySetting.value);}catch{}
 };
 $('#muteSetting').onchange=e=>{muted=e.target.checked;sound.unlock();updateSettings();try{storage?.setItem('xikou-kart.muted',muted?'1':'0');}catch{}};

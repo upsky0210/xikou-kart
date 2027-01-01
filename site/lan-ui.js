@@ -28,7 +28,7 @@ export function installLan({settings,profile,input,begin,frame,end,unlock,endpoi
       <p id="lanError" role="alert"></p>
       <form id="lanForm">
         <p id="lanCourse"></p>
-        <a id="lanClimb" href="play.html?track=climb&amp;laps=1">切換到四樓直達賽 ›</a>
+        <a id="lanClimb" href="play.html?track=climb&amp;laps=1">四樓直達賽（不經地下室） ›</a>
         <label>車手暱稱<input id="lanName" maxlength="16" autocomplete="off" placeholder="請用暱稱，不填本名"></label>
         <button type="button" data-do="create" class="go">建立房間</button>
         <label>加入班級或同學的房間<input id="lanCode" maxlength="6" inputmode="numeric" placeholder="6 位班級碼或房號"></label>

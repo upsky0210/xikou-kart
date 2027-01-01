@@ -8,7 +8,7 @@ import {getRacer} from './racer-catalog.js';
 import {InputState,KEY_ACTION} from './drive-core.js';
 import {bindDriveButtons} from './drive-buttons.js';
 import {makeRoad} from './event-road.js';
-import {adaptiveResolution,qualityRatio} from './render-budget.js';
+import {adaptiveResolution,qualityRatio,savedQuality,lightScene,coatDetail} from './render-budget.js';
 
 export function initEvents({THREE:T,scene,renderer,camera,orbit}){
  const requested=new URLSearchParams(location.search).get('event');
@@ -16,7 +16,8 @@ export function initEvents({THREE:T,scene,renderer,camera,orbit}){
  const solo=!!checkpoints(id).length;
  const back='../play.html#events'+(solo?2:['team','out','relay'].includes(id)?1:0);
  prepareStaticScene(T,scene,true);orbit.enabled=false;
- renderer.shadowMap.enabled=false;renderer.setPixelRatio(qualityRatio('auto',devicePixelRatio));
+ const quality=savedQuality();
+ renderer.shadowMap.enabled=false;renderer.setPixelRatio(qualityRatio(quality,devicePixelRatio));
  renderer.setSize(innerWidth,innerHeight);camera.fov=63;camera.updateProjectionMatrix();
  const adaptive=adaptiveResolution();
  const road=makeRoad(T,scene,id,solo);
@@ -27,6 +28,7 @@ export function initEvents({THREE:T,scene,renderer,camera,orbit}){
  const bestKey='xikou-kart.events.v1.'+id+'.'+name;
  const pilot=buildKart(T,driver,driver==='cat'?{faceStyle:'premium'}:{});
  dressKart(T,pilot.car,pilot.body,pilot.profile,look.paint,look.style);fitGear(T,pilot,look);
+ const setCoat=coatDetail(pilot.car);
  const bodies=s.cars.map((c,i)=>{
    const model=i?compactKart(T,['','giraffe','hare','koala'][i],i===2?'#42b3ff':'#ff584b'):pilot.car;
    scene.add(model);
@@ -124,7 +126,8 @@ export function initEvents({THREE:T,scene,renderer,camera,orbit}){
  function frame(now){
    const elapsed=(now-last)/1000;last=now;
    if(!document.hidden&&enabled()){
-     const ratio=adaptive.sample(elapsed,renderer.getPixelRatio(),true);
+     const ratio=adaptive.sample(elapsed,renderer.getPixelRatio(),quality==='auto');
+     setCoat(!lightScene(quality,ratio));
      if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio);
      const key=input.value(),dt=Math.min(.25,elapsed),n=Math.ceil(dt*60);
      for(let j=0;j<n;j++)stepEvent(s,dt/n,key);

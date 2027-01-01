@@ -9,7 +9,7 @@ import {racingLine} from './racing-line.js?build=m5';
 import {createLaneAssist} from './lane-assist.js?build=assist1';
 import {standings,flyover} from './race-show.js?build=m43';
 import {RENDER} from './render-config.js';
-import {cameraCandidates,adaptiveResolution,coatDetail,qualityRatio as ratioFor} from './render-budget.js?build=m3';
+import {lightScene,cameraCandidates,adaptiveResolution,coatDetail,qualityRatio as ratioFor} from './render-budget.js?build=m3';
 import {groundTilt,playerDirectionInput,TrackRecovery} from './recovery-core.js?build=recovery1';
 import {SPEED_PRESENTATION as SPEED_VIEW,M2} from './speed-feedback-config.js?build=m1-perf1';
 import {DirectionMonitor,RocketStart} from './race-features.js?build=20261102-features1';
@@ -205,7 +205,7 @@ export async function initScene(api){
         for(let i=0;i<3;i++){
           if(rivalModels[i]?.profile.id!==racers[i].id){
             const old=rivalModels[i]?.car;if(old){old.removeFromParent();const gs=new Set(),ms=new Set();old.traverse(o=>{if(o.isMesh){gs.add(o.geometry);ms.add(o.material);}});for(const g of gs)g.dispose();for(const m of ms){m.map?.dispose();m.dispose();}}
-            rivalModels[i]=buildRival(T,racers[i].id,qualityMode==='low');scene.add(rivalModels[i].car);
+            rivalModels[i]=buildRival(T,racers[i].id,lightScene(qualityMode,qualityRatio));scene.add(rivalModels[i].car);
           }
           rivalModels[i].car.visible=true;
           opponents.push(new Opponent({gates,laps:LAPS,grid,bounds,cfg,route,index:i,difficulty}));
@@ -279,7 +279,7 @@ export async function initScene(api){
   const adaptive=adaptiveResolution();
   let qualityMode='auto',perf=null;
   function applyQuality(mode){
-    if(!['auto','low','medium','high'].includes(mode))return;
+    if(!['auto','school','low','medium','high'].includes(mode))return;
     qualityMode=mode;
     adaptive.reset();
     const ratio=ratioFor(mode,devicePixelRatio);
@@ -430,7 +430,8 @@ export async function initScene(api){
     if(!playing||intro>0)car.visible=true;
     if(playing&&intro>0)flyover(camera,gates,intro);else if(playing)updateCamera(Math.min(elapsed,.1));else if(garage){car.rotation.y=(now-garageStart)*.00035;camera.position.set(state.x+3.1,floorY+2.2,state.z+3.5);camera.lookAt(state.x-.8,floorY+.85,state.z);shadow.rotation.z=-car.rotation.y;}else {if(previewOrbit){const a=now*.00009;camera.position.set(Math.cos(a)*85,62,35+Math.sin(a)*85);}else camera.position.set(-50,55,100);camera.lookAt(-.5,0,40);}
     if(perf)perf.endStage('cameraMs',cameraStarted);
-    setCoat(!playing||qualityRatio>RENDER.detailRatio);
+    const light=lightScene(qualityMode,qualityRatio);
+    setCoat(!playing||!light);
     const impact=state.collisionPulse>0;
     head.rotation.x=impact?-.16:state.boostRemaining>0?.12:state.drifting?.055:0;
     head.rotation.z=playing?state.steering*-.2:0;
@@ -443,8 +444,8 @@ export async function initScene(api){
     for(const [m,y] of head.userData.expression){
       m.position.y=y+(m.name==='iris'?(impact?-.024:state.boostRemaining>0?.012:0):impact?-.035:state.boostRemaining>0?-.014:0);
     }
-    updateTrackFX(paused?0:Math.min(.1,elapsed),state,playing&&!intro,qualityRatio<=RENDER.detailRatio);
-    updateFestival(paused?0:elapsed,state,api.getWeather?.(),insideCorridor,qualityMode==='low'||qualityRatio<=RENDER.detailRatio);
+    updateTrackFX(paused?0:Math.min(.1,elapsed),state,playing&&!intro,light);
+    updateFestival(paused?0:elapsed,state,api.getWeather?.(),insideCorridor,light);
     api.stepLighting?.(Math.min(elapsed,.1));
     const renderStarted=perf?.mark();renderer.render(scene,camera);if(perf)perf.endStage('renderSubmitMs',renderStarted);
     const nextRatio=adaptive.sample(elapsed,qualityRatio,qualityMode==='auto'&&!intro&&playing&&!paused);

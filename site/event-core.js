@@ -1,10 +1,10 @@
 // Distances are in metres. Lane offsets are positive on the driver's left.
 export const activities=[
- ['sky','四樓空中賽','穿越屋頂，飛過金色加速環','campus-final'],
+ ['sky','屋頂空中賽','戶外高架路線，飛過金色加速環','campus-final'],
  ['reverse','操場逆向賽','逆向繞操場，靠左切進青色捷徑','field'],
  ['after','放學快線','校門出發，穿過操場再飛越中庭','courtyard'],
  ['sprint','地下室衝刺','南北地下室計時，回到一樓','grand','campus-b1&sprint=1'],
- ['tour','終極大巡迴','從 B1 一路挑戰四樓舞台','campus-final','campus-final'],
+ ['tour','全校盃・四樓舞台','50 光門，經南北地下室與教室走廊','campus-final','campus-final'],
  ['team','雙人組隊賽','你和電腦隊友合計名次積分','field'],
  ['out','末位淘汰賽','跑三圈，每圈淘汰最後一名','field'],
  ['relay','雙棒接力賽','每棒一圈，換人接手對抗電腦','courtyard'],
